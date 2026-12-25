@@ -1,0 +1,777 @@
+diff --git a/src/fixed/draw.h b/src/fixed/draw.h
+--- a/src/fixed/draw.h	2026-12-25 01:05:37.254248442 -0800
++++ b/src/fixed/draw.h	2026-12-25 01:05:37.255925319 -0800
+@@ -918,6 +918,19 @@
+     char buf[32];
+     int2str(fps, buf);
+     drawText(2, 16, buf, TEXT_ALIGN_LEFT);
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    {   /* SD-1 V4: under the frame rate, while the music streams from the SD card - what it costs (ms a second that
++           both SH2s stood still for its pieces) and the samples the core held this track (0 when all is well) */
++        extern int32 gSndMs, gSndHeld;
++        if (gSndMs >= 0)
++        {
++            int2str(gSndMs, buf);
++            drawText(2, 32, buf, TEXT_ALIGN_LEFT);
++            int2str(gSndHeld, buf);
++            drawText(2, 48, buf, TEXT_ALIGN_LEFT);
++        }
++    }
++#endif
+ }
+ 
+ #ifdef PROFILING
+diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
+--- a/src/platform/32x/Makefile	2026-12-25 01:05:37.225213262 -0800
++++ b/src/platform/32x/Makefile	2026-12-25 01:05:37.226904102 -0800
+@@ -71,10 +71,22 @@
+ # too (asm/data.s leaves the levels out of the ROM in the CD32X build)
+ CPPDEFS += -DCD32X
+ endif
++# OpenLara32X_SDFX: make CD32X=1 SD=1 - no Sega CD: the 68000 (src-md, OLSD=1) answers the commands from the Mega
++# EverDrive PRO's SD card, the music comes from the cart's FPGA sound core
++ifdef SD
++SHCCFLAGS += -DCD32X_SD
++SDAS = --defsym CD32X_SD=1
++SDMD = OLSD=1
++# SD=X: the Mega EverDrive X series - the card by SPI, the music from a Sega CD (CD audio), no sound core
++ifeq ($(SD),X)
++SHCCFLAGS += -DCD32X_SDX
++SDMD += OLSDX=1
++endif
++endif
+ # REV: extra switches, e.g. make CD32X=1 EXTRA="-DCD32X_NO_FILL" (see 32x.h REV-1..4)
+ SHCCFLAGS += $(EXTRA)
+ SHLDFLAGS = -T $(LDSCRIPTSDIR)/mars.ld -Wl,-Map=$(BUILD)/output.map -nostdlib
+-SHASFLAGS = --big
++SHASFLAGS = --big $(SDAS)
+ 
+ MDLDFLAGS = -T $(LDSCRIPTSDIR)/md.ld --oformat binary
+ MDASFLAGS = -m68000 --register-prefix-optional
+@@ -114,7 +126,7 @@
+ 	$(SHCC) $(SHLDFLAGS) $(OBJS) $(LIBS) -o $(TARGET).elf
+ 
+ m68k.bin:
+-	make -C src-md
++	make -C src-md $(SDMD)
+ 
+ $(BUILD)/%.o: %.s
+ 	$(SHAS) $(SHASFLAGS) $(INCPATH) -o $@ $<
+diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
+--- a/src/platform/32x/crt0.s	2026-12-25 01:05:37.228797825 -0800
++++ b/src/platform/32x/crt0.s	2026-12-25 01:05:37.230309619 -0800
+@@ -605,12 +605,33 @@
+ 
+         ! handle CMD IRQ (remove nops if more than 8 cycles)
+ 
++.ifdef CD32X_SD
++! OpenLara32X_SDFX: the 68000 is about to use the EverDrive's MCU (RV = 1: the cart may not be read).  This CPU answers
++! with its byte of COMM14 and stays here, in SDRAM with its interrupts off (the caller masked them), until the 68000
++! clears COMM14.  No cart address is touched between the answer and the return.
++        mov.l   pci_park_reg,r1
++        mov     #0xA5,r0
++        mov.b   r0,@r1
++1:
++        mov     #32,r2                  /* never hammer a COMM register */
++2:
++        dt      r2
++        bf      2b
++        mov.b   @r1,r0
++        tst     #0xFF,r0
++        bf      1b
++        mov.b   @r1,r0                  /* twice: a read while the 68000 writes is not to be trusted */
++        tst     #0xFF,r0
++        bf      1b
++.endif
+         rts
+         nop
+ 
+         .align  2
+ pci_mars_adapter:
+         .long   0x20004000
++pci_park_reg:
++        .long   0x2000402E
+ pci_sh2_frtctl:
+         .long   0xfffffe10
+ 
+@@ -963,12 +984,44 @@
+ 
+         ! handle CMD IRQ (remove nops if more than 8 cycles)
+ 
++.ifdef CD32X_SD
++! OpenLara32X_SDFX: the 68000 is about to use the EverDrive's MCU (RV = 1: the cart may not be read).  The slave
++! answers and waits in sdParkSlave (main.cpp, in SDRAM), which also keeps the PWM's DMA going.
++        sts.l   pr,@-r15
++        mov.l   r3,@-r15
++        mov.l   r4,@-r15
++        mov.l   r5,@-r15
++        mov.l   r6,@-r15
++        mov.l   r7,@-r15
++        sts.l   mach,@-r15
++        sts.l   macl,@-r15
++        mov.l   sci_park,r0             /* main.cpp sdParkSlave: in SDRAM - it keeps the PWM fed meanwhile */
++        jsr     @r0
++        nop
++        mov.l   sci_parkdone,r0         /* main.cpp sdParkDone: the cart can be read again */
++        jsr     @r0
++        nop
++        lds.l   @r15+,macl
++        lds.l   @r15+,mach
++        mov.l   @r15+,r7
++        mov.l   @r15+,r6
++        mov.l   @r15+,r5
++        mov.l   @r15+,r4
++        mov.l   @r15+,r3
++        lds.l   @r15+,pr
++.endif
+         rts
+         nop
+ 
+         .align  2
+ sci_mars_adapter:
+         .long   0x20004000
++.ifdef CD32X_SD
++sci_park:
++        .long   _sdParkSlave
++sci_parkdone:
++        .long   _sdParkDone
++.endif
+ sci_sh2_frtctl:
+         .long   0xfffffe10
+ 
+diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
+--- a/src/platform/32x/fmv.inc	2026-12-25 01:05:37.230639587 -0800
++++ b/src/platform/32x/fmv.inc	2026-12-25 01:05:37.233092987 -0800
+@@ -81,6 +81,11 @@
+ static uint16* gFmvSndBlock[FMV_SND_BLOCKS];    /* set by the master before the sound starts */
+ static int32 gFmvSndBlocks = 2;
+ static int32 gFmvHolds = 0;                     /* FMV-2: blocks the sound had to hold (test) */
++#ifdef CD32X_SD
++static uint16* gFaBuf[FMV_SND_BLOCKS];          /* SD-1: the slave's ring of PWM blocks (fmvAudio, sdParkSlave) */
++static int32 gFaReal[FMV_SND_BLOCKS];
++static volatile int32 gFaPlay = 0, gFaReady = 0, gFaNb = 2, gFaOn = 0;
++#endif
+ 
+ /* ----------------------------------------------------------------------------- the slave */
+ struct FmvAudio
+@@ -205,18 +210,39 @@
+ 
+     /* FMV-2: the ring.  play = the block the DMA plays, ready = blocks filled after it */
+     int32 nb = FMV_SHARED(gFmvSndBlocks);
++#ifdef CD32X_SD
++    /* SD-1: the ring's state is the slave's own, outside this function: while the 68000 has this CPU parked (its
++       MCU reads the next 32 KB of the movie), sdParkSlave starts the next ready block when one ends - the sound does
++       not wait for the card.  This loop changes the state only with its interrupts masked (FA_LOCK). */
++    uint16** buf = gFaBuf;
++    int32* real = gFaReal;
++    #define play  gFaPlay
++    #define ready gFaReady
++    #define FA_LOCK()   uint32 faSr, faM; __asm__ volatile ("stc sr,%0" : "=r"(faSr)); faM = faSr | 0xF0u; __asm__ volatile ("ldc %0,sr" : : "r"(faM))
++    #define FA_UNLOCK() __asm__ volatile ("ldc %0,sr" : : "r"(faSr))
++    gFaNb = nb;
++#else
+     uint16* buf[FMV_SND_BLOCKS];
+     int32 real[FMV_SND_BLOCKS];
++    int32 play, ready;
++    #define FA_LOCK()
++    #define FA_UNLOCK()
++#endif
+     for (int32 k = 0; k < nb; k++)
+         buf[k] = (uint16*)((uint32)gFmvSndBlock[k] | 0x20000000);   /* written cache-through */
+ 
+     real[0] = fmvAudioFill(a, buf[0]);
+-    int32 play = 0, ready = 0;
++    play = 0; ready = 0;
+     fmvAudioStart(buf[0]);
++#ifdef CD32X_SD
++    gFaOn = 1;
++#endif
+     FMV_SHARED(gFmvPlayed) += real[0];          /* the pictures' clock: movie sound only, counted */
+                                                 /* when it starts playing (stops while the CD is late) */
+     while (!FMV_SHARED(gFmvStop))
+     {
++        {
++        FA_LOCK();
+         if (SH2_DMA_CHCR1 & 2)                  /* TE: the block is over - the next one at once */
+         {
+             SH2_DMA_CHCR1;                      /* TE read, then cleared by the next start */
+@@ -233,18 +259,28 @@
+             }
+             fmvAudioStart(buf[play]);
+             FMV_SHARED(gFmvPlayed) += real[play];
++            FA_UNLOCK();
+             continue;
+         }
++        FA_UNLOCK();
++        }
+         if (ready < nb - 1 && !FMV_CD_COPYING)  /* fill ahead while the cart is free */
+         {
+-            int32 b = (play + 1 + ready) % nb;
+-            real[b] = fmvAudioFill(a, buf[b]);
+-            ready++;
++            /* (SD-1: a park in the middle of this fill may play blocks: play + ready stays the same block) */
++            int32 b;
++            { FA_LOCK(); b = (play + 1 + ready) % nb; FA_UNLOCK(); }
++            int32 got = fmvAudioFill(a, buf[b]);
++            { FA_LOCK(); real[b] = got; ready++; FA_UNLOCK(); }
+             continue;
+         }
+         for (volatile int32 k = 0; k < 32; k++) {}   /* don't hammer the shared flags */
+     }
+ 
++#ifdef CD32X_SD
++    gFaOn = 0;
++#endif
++    #undef play
++    #undef ready
+     SH2_DMA_CHCR1 = 0;                          /* stop, then slowly down to 0 (no click) */
+     int32 last = FMV_PWM(a.val);
+     if (last > FMV_CENTER * 2) last = FMV_CENTER * 2;
+@@ -457,7 +493,9 @@
+     if (len <= 8 || len >= (0x2000 << 15))      /* FMV-2: any size up to 256 MB */
+     {
+         renderScratchDone();
++#ifndef CD32X_SDX                               /* SD-1, the X series: the movies that would have to stream are left out */
+         fmvFail(FMV_YELLOW);
++#endif
+         return false;
+     }
+ 
+diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
+--- a/src/platform/32x/main.cpp	2026-12-25 01:05:37.234919831 -0800
++++ b/src/platform/32x/main.cpp	2026-12-25 01:05:37.236448577 -0800
+@@ -27,8 +27,25 @@
+     for (volatile int32 k = 0; k < 64; k++) {}
+ }
+ 
++#include "sdfx.h"                   /* SD-1 (CD32X_SD): the music from the cart's sound core */
++#ifdef CD32X_SD
++void sndSdStop();                   /* sound.cpp */
++void sndPump(uint16 state);
++void sndFeed();
++static int32 gSdSlaveUp = 0;        /* SD-1: the slave has its command interrupt on (written and read past the cache) */
++#endif
++
+ static void cdCmd(uint16 cmd)
+ {
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (cmd == 54) { sndSdStop(); return; }    /* SD-1: "music off" is the sound core's, nothing for the 68000 */
++    if ((cmd & 0xFF) == 46)                    /* V4: a load reads a chunk - the music stream fed first, if one plays */
++    {
++        uint16 c2 = MARS_SYS_COMM2;
++        sndFeed();
++        MARS_SYS_COMM2 = c2;
++    }
++#endif
+     MARS_SYS_COMM0 = cmd;
+     for (int32 n = 0; n < 2000000 && MARS_SYS_COMM0 != 0; n++)
+         cdPause();
+@@ -65,6 +82,13 @@
+ 
+ static void cdCmdSafe(uint16 cmd)                    /* a command whose 68000 side holds RV = 1 */
+ {
++#ifdef CD32X_SD
++    /* SD-1: the 68000 parks both SH2s itself (the command interrupt, crt0.s pri_cmd_irq / sec_cmd_irq) around every
++       use of the EverDrive's MCU - whichever command it is, whatever the SH2s are doing.  So the interrupt must be
++       let in: no masked spin here */
++    cdCmd(cmd);
++    return;
++#endif
+     MARS_SYS_COMM0 = cmd;
+     csSpin(&MARS_SYS_COMM0, 0, 0, 0);                /* from SDRAM until COMM0 == 0 */
+ }
+@@ -136,6 +160,10 @@
+ 
+ static void splashBar(int32 done, int32 total)
+ {
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    (void)done; (void)total;                       /* SD-2: no loading bar on the PRO (a level is there in a second or two) */
++    return;
++#endif
+     int32 inner = (BAR_X1 - 2) - (BAR_X0 + 2);
+     int32 fill = (total > 0) ? (inner * done) / total : 0;
+     volatile uint16* fb = (volatile uint16*)&MARS_FRAMEBUFFER + 0x100;
+@@ -200,6 +228,10 @@
+ 
+ static void splashProgress(int32 done, int32 total)
+ {
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    (void)done; (void)total;                       /* SD-2: ... and no two page swaps a chunk for it */
++    return;
++#endif
+     for (int32 i = 0; i < 2; i++)                  /* bar in both buffers, shown at once */
+     {
+         splashBar(done, total);
+@@ -284,10 +316,18 @@
+ 
+ static void cdLoadFailed()                  /* red screen = a level could not be loaded */
+ {
++    uint16 colour = 0x001F;
++#ifdef CD32X_SD
++    /* SD-1: why, from the 68000 (command 60: its last failure).  Blue = the cart's MCU never answered (not a Mega
++       EverDrive PRO, or a .cue beside the ROM turned MD+ on); red = the file is not in /OpenLara32X_SDFX/ */
++    CD_COMM12_16 = 0;
++    cdCmd(60);
++    if (CD_COMM12_16 == 0xFFFF) colour = 0x7C00;
++#endif
+     for (int32 i = 0; i < 256; i++)
+     {
+         while ((MARS_VDP_FBCTL & MARS_VDP_PEN) == 0);  /* palette writable only in blanking */
+-        (&MARS_CRAM)[i] = 0x001F;
++        (&MARS_CRAM)[i] = colour;
+     }
+     while (1) {}
+ }
+@@ -493,7 +533,11 @@
+ #endif
+ #define CS_CMD_GET      57
+ #define CS_CMD_PIECE_IN 62
++#ifdef CD32X_SD
++static int32 gSaveBank = 1;                        /* SD-1: the saves are the 68000's (OPENLARA.SAV): always through it */
++#else
+ static int32 gSaveBank = CD32X_CART_ED ? -1 : 0;   /* -1 not asked yet, 0 the cart, 1 the bank */
++#endif
+ static int32 rdPiece = -1;                         /* the piece in the Sub-CPU's buffer */
+ static int32 csPieceOf(uint32 ofs);
+ static uint32 csPieceBase(int32 piece);
+@@ -506,6 +550,9 @@
+ static int32 csParkDepth = 0;
+ static void csPark()
+ {
++#ifdef CD32X_SD
++    return;                                      /* SD-1: the 68000 parks the slave (the command interrupt) */
++#endif
+     if (csParkDepth++ == 0)
+     {
+         MARS_WAIT();                             /* the slave between commands */
+@@ -515,6 +562,9 @@
+ }
+ static void csUnpark()
+ {
++#ifdef CD32X_SD
++    return;
++#endif
+     if (--csParkDepth == 0) MARS_SYS_COMM4 = 0;
+ }
+ 
+@@ -872,6 +922,10 @@
+         MARS_SYS_COMM2 = (uint16)sfxVol;
+         cdCmd((uint16)(CD_CMD_GET_PAD | (sfx << 8)));
+     }
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    sndPump(0);                                    /* SD-1 V4: the music stream's next piece (it answers in COMM8:
++                                                      after the pad was read) */
++#endif
+ #endif
+ #ifdef CD32X_BENCH
+     mask = benchPad();                             /* BENCH-1: the scripted pad */
+@@ -1466,6 +1520,76 @@
+ void sfxBankStop();
+ #include "fmv.inc"                  /* FMV-1: the movie player (osPlayVideo, fmvAudio) */
+ #include "sfx.inc"                  /* SFX-2: the sound effects through the 32X PWM */
++
++#ifdef CD32X_SD
++/* ---------------------------------------------------------------------------------------
++ * SD-1: the slave while the 68000 uses the EverDrive's MCU (crt0.s sec_cmd_irq calls this with every interrupt
++ *   masked).  It answers with its byte of COMM14 and waits for the 68000 to clear it - in SDRAM: this function, its
++ *   constants and everything it touches (the on-chip DMA, the COMM register, variables and PWM blocks in SDRAM); no
++ *   call, no division, nothing from the cart, which may not be read now (RV = 1).
++ *   The PWM must not run dry meanwhile (a park is 8 ms and more; a PWM block is 14 ms), so when the DMA's block
++ *   ends here the next one is started here:
++ *   - a movie's sound: the next block of its ring, if one is filled (fmvAudio fills ahead);
++ *   - the effects: the other block; the one that ended is mixed after the park (sdParkDone - the samples are in the
++ *     cart).  A second end in the same park: that block was not mixed, so it plays as silence.
++ * --------------------------------------------------------------------------------------- */
++extern "C" __attribute__((section(".data.sdram"), noinline)) void sdParkSlave()
++{
++    volatile uint8* reg = (volatile uint8*)0x2000402F;       /* COMM14's low byte: the slave's */
++    *reg = 0x5A;
++    for (;;)
++    {
++        for (volatile int32 k = 0; k < 16; k++) {}           /* never hammer a COMM register */
++        if (*reg == 0 && *reg == 0)                          /* twice: a read while the 68000 writes */
++            break;
++        if (!(SH2_DMA_CHCR1 & 2))                            /* TE: the PWM's block is over */
++            continue;
++        if (gFaOn)
++        {
++            if (gFaReady > 0)
++            {
++                int32 p = gFaPlay + 1;
++                if (p >= gFaNb) p = 0;
++                gFaPlay = p;
++                gFaReady = gFaReady - 1;
++                SH2_DMA_CHCR1 = 0;
++                SH2_DMA_SAR1 = (uint32)gFaBuf[p];
++                SH2_DMA_DAR1 = (uint32)&MARS_PWM_MONO;
++                SH2_DMA_TCR1 = FMV_SAMPLES;
++                SH2_DMA_CHCR1 = 0x14e1;
++                FMV_SHARED(gFmvPlayed) += gFaReal[p];
++            }
++        }
++        else if (gSfxRun)
++        {
++            int32 b = gSfxPlaying ^ 1;
++            volatile uint16* blk = (volatile uint16*)((uint32)gFmvSnd[b] | 0x20000000);
++            if (gSfxDefer)                                   /* never mixed since it last played: silence */
++            {
++                uint16 c = (uint16)gSfxCenter;
++                for (int32 i = 0; i < gSfxLen; i++)
++                    blk[i] = c;
++            }
++            gSfxPlaying = b;
++            gSfxDefer = 1;
++            SH2_DMA_CHCR1 = 0;
++            SH2_DMA_SAR1 = (uint32)blk;
++            SH2_DMA_DAR1 = (uint32)&MARS_PWM_MONO;
++            SH2_DMA_TCR1 = gSfxLen;
++            SH2_DMA_CHCR1 = 0x14e5;
++        }
++    }
++}
++
++extern "C" void sdParkDone()            /* after the park (the cart can be read again), interrupts still masked */
++{
++    if (gSfxRun && gSfxDefer)
++    {
++        gSfxDefer = 0;
++        sfxFill(gSfxPlaying ^ 1);
++    }
++}
++#endif
+ #endif
+ 
+ extern "C" void pri_vbi_handler()
+@@ -1498,7 +1622,13 @@
+         uint32 sr;
+         __asm__ volatile ("stc sr, %0" : "=r"(sr));
+         sr = (sr & ~0xF0u) | 0x30u;
++#ifdef CD32X_SD
++        *(volatile uint8 *)0x20004001 = 0x02;   /* SD-1: the slave's command interrupt on (the 68000's park) */
++#endif
+         __asm__ volatile ("ldc %0, sr" : : "r"(sr));
++#ifdef CD32X_SD
++        *(volatile int32 *)((uint32)&gSdSlaveUp | 0x20000000) = 1;   /* SD-1: the 68000 may park this CPU now */
++#endif
+     }
+ #endif
+ 
+@@ -1608,6 +1738,12 @@
+     SH2_WDT_WTCSR_TCNT = 0xA53E;
+ 
+     MARS_SYS_COMM4 = 0;
++#ifdef CD32X_SD
++    *(volatile uint8 *)0x20004001 = 0x0A;       /* SD-1: the master's command interrupt on, beside its vblank's */
++    /* ... and no command before the slave can be parked too: the 68000 waits for both before it sets RV */
++    for (int32 n = 0; n < 4000000 && !*(volatile int32 *)((uint32)&gSdSlaveUp | 0x20000000); n++)
++        cdPause();
++#endif
+ 
+ #ifdef CD32X
+     /* on the console the Genesis layer (the loader's text) shows through the 32X picture */
+diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
+--- a/src/platform/32x/sfx.inc	2026-12-25 01:05:37.238127007 -0800
++++ b/src/platform/32x/sfx.inc	2026-12-25 01:05:37.239555030 -0800
+@@ -61,6 +61,10 @@
+ static int32 gSfxRun = 0;                       /* slave: DMA running */
+ static int32 gSfxPlaying;                       /* the block the DMA plays */
+ static int32 gSfxMul, gSfxN, gSfxCenter, gSfxMax;
++#ifdef CD32X_SD
++static int32 gSfxLen = 0;                       /* SD-1: a block's PWM words (gSfxN * gSfxMul), for sdParkSlave */
++static int32 gSfxDefer = 0;                     /* SD-1: the block that is not playing was not mixed (sdParkSlave) */
++#endif
+ static const uint8* gSfxBank;                   /* slave copies of the shared bank */
+ static const uint8* gSfxTable;
+ static int32 gSfxBankCount;
+@@ -217,6 +221,10 @@
+     int32 cycle = (((clock << 1) / (rate * gSfxMul) + 1) >> 1) + 1;
+     gSfxCenter = cycle >> 1;
+     gSfxMax = gSfxCenter - 2;
++#ifdef CD32X_SD
++    gSfxLen = gSfxN * gSfxMul;
++    gSfxDefer = 0;
++#endif
+ 
+     for (int32 i = 0; i < SFX_CHANNELS; i++)
+         gSfxChan[i].p = NULL;
+diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
+--- a/src/platform/32x/sound.cpp	2026-12-25 01:05:37.241196178 -0800
++++ b/src/platform/32x/sound.cpp	2026-12-25 01:05:37.242684293 -0800
+@@ -16,10 +16,113 @@
+ #define SND_CMD_STOP        54
+ #define SND_TRACK_FIRST     2
+ #define SND_TRACK_LAST      84      /* OL-11: 60 + level = the level's own music (UB-1: up to 84) */
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++#define SND_GRACE           6       /* SD-1: the core plays at once */
++#else
++#define SND_GRACE           180     /* ~3 s: the drive seeks before it reports "playing" */
++#endif
+ #define SND_COMM14          (*(volatile uint16 *)0x2000402E)   /* Sub-CPU: drive status nibble */
+ 
++#ifdef CD32X_SD
++#include "sdfx.h"
++#endif
++
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++#define SD_CORE 1                   /* SD-1 on the PRO: the music is the sound core's (the X series: CD audio) */
++#endif
++#ifdef SD_CORE
++/* SD-1: no Sega CD.  A track is MUSnn.BIN on the SD card.  V4: streamed (sdfx.h) - command 45 puts its first pieces
++   into the ring (384 KB on the title and when a level starts, 64 KB in play) and the core plays at once; sndFeed
++   (after every pad command, and with every chunk a load reads) asks for the next 8 KB while the ring has room. */
++static bool   sndStrm = false, sndStrmLoop = false;
++static uint16 sndStrmT = 0;         /* the track's COMM2 */
++static uint32 sndFed = 0, sndUsed = 0;
++static uint16 sndRp = 0;
++int32 gSndMs = -1;                  /* what the stream costs: the SH2s' stop for its pieces, ms a second (-1: none) */
++int32 gSndHeld = 0;                 /* the core's status word 9: samples held for an empty queue, this track */
++static uint32 sndLines = 0;         /* the Genesis' lines the pieces took since ... */
++static int32  sndLineT0 = 0;        /* ... this frame */
++extern int32 gFrameIndex;
++void sndSdStop() { fxMusicOff(); sndStrm = false; gSndMs = -1; }
++static bool sndStart(uint16 t, bool now);
++void sndFeed()
++{
++    if (!sndStrm)
++        return;
++    if (!fxMusicPlaying()) { sndStrm = false; gSndMs = -1; return; }       /* the track ended */
++    uint16 rp = fxRing();
++    sndUsed += (uint32)(uint16)(rp - sndRp) << 3;
++    sndRp = rp;
++    int32 ahead = (int32)(sndFed - sndUsed);
++    if (ahead < 0)
++    {   /* the core is past what the ring holds (the game stood still for longer than that lasts): from its start */
++        uint16 t = sndStrmT;
++        sndSdStop();
++        sndStart(t, true);
++        return;
++    }
++    {
++        int32 el = gFrameIndex - sndLineT0;         /* (60 a second) */
++        if (el >= 120 || el < 0)
++        {
++            if (el >= 120) gSndMs = (int32)((sndLines * 3906u) / (uint32)(el * 1024));   /* a line 63.6 us: x 60 / 944 */
++            sndLines = 0;
++            sndLineT0 = gFrameIndex;
++            gSndHeld = fxHeld();
++        }
++    }
++    /* two pieces a call while less than 128 KB is ahead (a track started in play has 64 KB), then one */
++    for (int32 k = 0; k < (ahead < 0x20000 ? 2 : 1); k++)
++    {
++        if (ahead > 0x80000 - 0x8000)
++            return;
++        *(volatile uint32 *)0x20004028 = 0;
++        MARS_SYS_COMM0 = FX_PIECE_CMD;
++        for (int32 n = 0; n < 4000000 && MARS_SYS_COMM0 != 0; n++)
++            for (volatile int32 j = 0; j < 8; j++) {}
++        uint32 v = *(volatile uint32 *)0x20004028;
++        sndLines += v >> 16;
++        if (!(v & 0xFFFF))
++            return;
++        sndFed += v & 0xFFFF;
++        ahead += v & 0xFFFF;
++    }
++}
++static bool sndStart(uint16 t, bool now)
++{
++    MARS_SYS_COMM2 = (uint16)((t & 0xBFFF) | (now ? 0x4000 : 0));
++    *(volatile uint16 *)0x2000402C = 0xFFFF;
++    *(volatile uint32 *)0x20004028 = 0;
++    MARS_SYS_COMM0 = SND_CMD_PLAY;
++    for (int32 n = 0; n < 4000000 && MARS_SYS_COMM0 != 0; n++)
++        for (volatile int32 k = 0; k < 64; k++) {}
++    if (*(volatile uint16 *)0x2000402C != 0)
++        return false;                               /* not on the card */
++    sndFed = *(volatile uint32 *)0x20004028;
++    sndUsed = 0; sndRp = 0; sndStrmT = t; sndStrmLoop = (t & 0x8000) == 0;
++    sndLines = 0; sndLineT0 = gFrameIndex;
++    fxMusicOn(FX_MUSIC_VOL, sndStrmLoop);
++    sndStrm = true;
++    return true;
++}
++#endif
++
+ static void sndCmd(uint16 cmd)
+ {
++#ifdef SD_CORE
++    if (cmd == SND_CMD_STOP) { sndSdStop(); return; }
++    if (cmd == SND_CMD_PLAY)
++    {
++        uint16 t = MARS_SYS_COMM2;
++        /* the title, and a looping track (a level's ambience: it starts as the level does, with loads near): 384 KB
++           first; a track that plays once starts in play: 64 KB, the rest a piece a frame */
++        bool now = (gLevelID == LVL_TR1_TITLE) || (t & 0x8000) == 0;
++        if (!fxThere()) return;                     /* no mega-pro.rbf (kit 6) beside the ROM: no music */
++        sndSdStop();
++        sndStart(t, now);
++        return;
++    }
++#endif
+     MARS_SYS_COMM0 = cmd;
+     for (int32 n = 0; n < 2000000 && MARS_SYS_COMM0 != 0; n++)
+         for (volatile int32 k = 0; k < 64; k++) {}
+@@ -189,7 +292,7 @@
+         MARS_SYS_COMM2 = (uint16)(track | 0x8000);
+         sndCmd(SND_CMD_PLAY);
+         sndTrack = track;
+-        sndGrace = 180;
++        sndGrace = SND_GRACE;
+         return;
+     }
+ 
+@@ -212,9 +315,17 @@
+     MARS_SYS_COMM2 = (uint16)(track | (sndLoops(track) ? 0 : 0x8000));
+     sndCmd(SND_CMD_PLAY);
+     sndTrack = track;
+-    sndGrace = 180;                 /* ~3 s: the drive seeks before it reports "playing" */
++    sndGrace = SND_GRACE;                 /* ~3 s: the drive seeks before it reports "playing" */
+ }
+ 
++#ifdef SD_CORE
++void sndPump(uint16 state)          /* SD-1: after every pad command (V4: the stream's next piece) */
++{
++    (void)state;
++    sndFeed();
++}
++#endif
++
+ void sndForgetTrack()               /* FMV-1: a movie stopped the music - the engine restarts it */
+ {
+     sndTrack = 0;
+@@ -248,9 +359,26 @@
+         sndGrace--;
+         return true;
+     }
++#ifdef SD_CORE
++    if (fxMusicPlaying())        /* SD-1: on its way in, or the sound core's own "music plays" */
++        return true;
++#elif defined(CD32X_SDX)
++    /* SD-1, the X series: the Sega CD's drive through the 68000 (command 49), asked every 8th frame */
++    static int32 sndAsk = 0, sndLast = 1;
++    if ((sndAsk++ & 7) == 0)
++    {
++        *(volatile uint16 *)0x2000402C = 0;
++        sndCmd(49);
++        uint16 st = *(volatile uint16 *)0x2000402C;
++        sndLast = (st == 0x01 || st == 0x03 || st == 0x08 || (st & 0x80) != 0) && st != 0xFF;
++    }
++    if (sndLast)
++        return true;
++#else
+     int32 st = (SND_COMM14 >> 12) & 0x0F;   /* drive: 1 playing, 2 seeking, 3 scanning */
+     if (st == 1 || st == 2 || st == 3)
+         return true;
++#endif
+     sndTrack = 0;                   /* the cue has ended - the engine restarts the ambience */
+     return false;
+ }
+diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
+--- a/src/platform/32x/src-md/Makefile	2026-12-25 01:05:37.244485125 -0800
++++ b/src/platform/32x/src-md/Makefile	2026-12-25 01:05:37.246097502 -0800
+@@ -27,6 +27,17 @@
+ TARGET = m68k
+ LIBS = $(LIBPATH) -lc -lgcc -lnosys
+ OBJS = crt0.o main.o kos.o cd.o
++ifdef OLSD
++# OpenLara32X_SDFX: the commands answered from the SD card (ol_sd.c: all in work RAM)
++OBJS += ol_sd.o
++ASFLAGS += --defsym OLSD=1
++CCFLAGS += -DOLSD -fno-builtin -fno-jump-tables -fno-tree-loop-distribute-patterns
++endif
++ifdef OLSDX
++# ... for the Mega EverDrive X series: the card by SPI (ol_x7.h), the music from a Sega CD (main.c InitCD, cd.s)
++ASFLAGS += --defsym OLSDX=1
++CCFLAGS += -DOLSDX
++endif
+ 
+ all: $(TARGET).bin
+ 
+diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
+--- a/src/platform/32x/src-md/crt0.s	2026-12-25 01:05:37.246639588 -0800
++++ b/src/platform/32x/src-md/crt0.s	2026-12-25 01:05:37.249301545 -0800
+@@ -103,6 +103,10 @@
+         move.w  #0x9100,(a0) /* reg 17 - window hpos */
+         move.w  #0x92FF,(a0) /* reg 18 - window vpos */
+ 
++.ifdef OLSD
++| OLSD (OpenLara32X_SDFX): COMM8 / COMM10 are the commands' answers - the pad is kept in ol_pad, no mouse
++        bra     3f
++.endif
+         move.w  #0,0xA15128         /* controller 1 */
+         move.w  #0,0xA1512A         /* controller 2 */
+ | look for mouse
+@@ -195,9 +199,21 @@
+ 
+         .global do_main
+ do_main:
++.ifdef OLSD
++        move.w  #0x2700,sr
++        move.b  #1,0xA15107         /* set RV */
++.ifdef OLSDX
++        move.w  #0xC000,0xA130F0    /* the X series: P + X (32X mode), write off */
++.else
++        move.w  #0x8000,0xA130F0    /* the EverDrive PRO's SSF mapper: bank 0 in window 0, write off */
++.endif
++        move.b  #0,0xA15107         /* clear RV */
++        move.w  #0x2000,sr
++.else
+         move.b  #1,0xA15107         /* set RV */
+         move.b  #2,0xA130F1         /* SRAM disabled, write protected */
+         move.b  #0,0xA15107         /* clear RV */
++.endif
+ 
+         move.w  0xA15100,d0
+         or.w    #0x8000,d0
+@@ -213,6 +229,14 @@
+ 
+ | process request from Master SH2
+ handle_req:
++.ifdef OLSD
++| OLSD: every request is a CD32X command number, answered from the SD card (ol_sd.c, in work RAM)
++        andi.l  #0xFFFF,d0
++        move.l  d0,-(sp)
++        jsr     ol_cmd
++        addq.l  #4,sp
++        bra.b   main_loop
++.endif
+         cmpi.w  #0x01FF,d0
+         bls     read_sram
+         cmpi.w  #0x02FF,d0
+@@ -371,6 +395,12 @@
+         move.l  d1,-(sp)
+         move.l  d2,-(sp)
+ 
++.ifdef OLSD
++        lea     0xA10003,a0
++        bsr     get_pad
++        move.w  d2,ol_pad
++        bra     1f
++.endif
+         /* read controllers */
+         move.w  0xA15128,d0
+         andi.w  #0xF000,d0
+@@ -604,4 +634,8 @@
+ cd_ok:
+         dc.w    0
+ 
++        .global ol_pad
++ol_pad:
++        dc.w    0
++
+         .align  4
+diff --git a/src/platform/32x/src-md/main.c b/src/platform/32x/src-md/main.c
+--- a/src/platform/32x/src-md/main.c	2026-12-25 01:05:37.250749196 -0800
++++ b/src/platform/32x/src-md/main.c	2026-12-25 01:05:37.251982881 -0800
+@@ -118,7 +118,11 @@
+ 
+ int main(void)
+ {
++#ifdef OLSDX
++    cd_ok = InitCD();   /* OpenLara32X_SDFX on the X series: the music is CD audio (Mode 1) */
++#else
+     cd_ok = 0; //InitCD();
++#endif
+ 
+     /*
+      * Main loop in ram - you need to have it in ram to avoid bus contention

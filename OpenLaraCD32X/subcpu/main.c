@@ -40,6 +40,156 @@ extern int  scd_track_info(int track);
 extern void scd_cdda_play(int track);                       
 extern int  scd_bios_call(int fn, int d1, void *a0);       
 
+/* STREAM-1 (OL_STREAM, Makefile STREAM=1, the default; STREAM=0 builds this file as before).
+   From OpenJazz R7 / Hurrican P2b.  The chunks of a file (CMD 46 / 47) come from a drive that
+   keeps reading: cd_stream_read starts it once (ROMREADN to the end of the file) and takes the
+   sectors as they come, checking each one's header; a missed or wrong sector starts it again at
+   the sector wanted.  Before, every 32 KB chunk was a CDCSTOP + ROMREADN (a seek each time).
+   Anything else that uses the drive (other reads, opening a file, the CD audio, any BIOS call)
+   stops the stream first (the macros below), so it starts afresh. */
+#ifndef OL_STREAM
+#define OL_STREAM 0
+#endif
+#ifndef OL_FMVRING
+#define OL_FMVRING 0            /* FMV-2: CMD 46 ring mode for streamed movies (Makefile FMVRING) */
+#endif
+#ifndef OL_CARTW
+#define OL_CARTW 0              /* CARTW-1: CMD 46 copies to the cart in words (Makefile CARTW) */
+#endif
+#ifndef OL_UB
+#define OL_UB 0                 /* UB-1: the Unfinished Business level files (Makefile UB) */
+#endif
+#ifndef OL_SLOTS
+#define OL_SLOTS 0              /* SLOTS-1: CMD 61 also writes the save slot area (Makefile SLOTS) */
+#endif
+#ifndef OL_BIOS1
+#define OL_BIOS1 0              /* BIOS-1: Sega CD BIOS calls from ledger section 22 (Makefile BIOS1) */
+#endif
+#if OL_BIOS1 /* BIOS-1 begin */
+/* BIOS-1 (v1.8, 3 Nov 2026).  The CD32X command ledger's section 22 read the Sega CD BIOS (DarkMorford's
+   scd-bios-disassembly of the US 2.00W BIOS, drojaazu's megadev call list): calls under 0x80 are QUEUED - the
+   BIOS takes them and its drive state machine carries them out over the next interrupts; CDBSTAT shows when
+   it is busy.  From that, four changes here, all inside this program:
+   1. Every wait for the BIOS is bounded (about 2 s), and every data read waits for the BIOS first - a read
+      asked for while an earlier call is still being carried out is not lost (the Sonic CD EverDrive stop,
+      1 Nov 2026, was such a read).
+   2. "Music off" (CMD 54, before every level load) pauses the music (MSCPAUSEON) instead of stopping the drive
+      (MSCSTOP): the disc keeps spinning, so the load after it starts without the drive spinning up again.
+   3. The spin-down delay (CDBPAUSE) is 3 minutes instead of the BIOS's 60 s: with the music off the drive
+      stays ready for the next load.
+   4. (OFF - OL_BIOS1_RP=1 to try it) STREAM: when the read-ahead ring is full the data read pauses in place
+      (ROMPAUSEON) and goes on (ROMPAUSEOFF) when there is room.  Taken out of v1.8: in ares the movies'
+      ring stream then delivered wrong data (the movie never started); the BIOS's handling of the sectors
+      that still arrive after ROMPAUSEON is not known.  Without it the stream restarts with a seek, as in v1.7. */
+#ifndef OL_BIOS1_RP
+#define OL_BIOS1_RP 0
+#endif
+static int bios_wait_ready(unsigned int max_ticks);
+static int st_paused = 0;                       /* BIOS-1: the stream's data read is paused (ROMPAUSEON) */
+#endif /* BIOS-1 end */
+#if OL_STREAM
+extern void scd_stream_start(int lba, int count);
+extern int  scd_stream_sector(void *buf, void *hdr, int spins);
+/*   scd_stream_start(lba, count)        CDCSTOP, then ROMREADN for count sectors from lba
+     scd_stream_sector(buf, hdr, spins)  the next sector into buf (2048 bytes), its header (minute,
+                                         second, frame in BCD, mode) into hdr; 0 done, -1 the
+                                         transfer failed, -2 no sector after spins looks */
+__asm__(
+    "       .pushsection .text\n"
+    "       .align  2\n"
+    "       .globl  scd_stream_start\n"
+    "scd_stream_start:\n"
+    "       movem.l %d2-%d7/%a2-%a6,-(%sp)\n"
+    "       move.w  #0x0089,%d0\n"            /* CDCSTOP */
+    "       jsr     0x5F22.w\n"
+    "       lea     48(%sp),%a0\n"            /* -> lba, count (the arguments) */
+    "       move.w  #0x0020,%d0\n"            /* ROMREADN */
+    "       jsr     0x5F22.w\n"
+    "       movem.l (%sp)+,%d2-%d7/%a2-%a6\n"
+    "       rts\n"
+    "       .globl  scd_stream_sector\n"
+    "scd_stream_sector:\n"
+    "       movem.l %d2-%d7/%a2-%a6,-(%sp)\n"
+    "       move.l  56(%sp),%d7\n"            /* spins */
+    "1:     move.w  #0x008A,%d0\n"            /* CDCSTAT */
+    "       jsr     0x5F22.w\n"
+    "       bcc.b   2f\n"
+    "       subq.l  #1,%d7\n"
+    "       bne.b   1b\n"
+    "       moveq   #-2,%d0\n"
+    "       bra.b   9f\n"
+    "2:     andi.w  #0xF8FF,0x8004.w\n"       /* CDC destination: Sub-CPU */
+    "       ori.w   #0x0300,0x8004.w\n"
+    "3:     move.w  #0x008B,%d0\n"            /* CDCREAD */
+    "       jsr     0x5F22.w\n"
+    "       bcs.b   3b\n"
+    "       movea.l 48(%sp),%a0\n"            /* buf */
+    "       movea.l 52(%sp),%a1\n"            /* header */
+    "       move.w  #0x008C,%d0\n"            /* CDCTRN */
+    "       jsr     0x5F22.w\n"
+    "       bcc.b   4f\n"
+    "       moveq   #-1,%d0\n"
+    "       bra.b   9f\n"
+    "4:     move.w  #0x008D,%d0\n"            /* CDCACK */
+    "       jsr     0x5F22.w\n"
+    "       moveq   #0,%d0\n"
+    "9:     movem.l (%sp)+,%d2-%d7/%a2-%a6\n"
+    "       rts\n"
+    "       .popsection\n"
+);
+static int st_next = -1, st_end;               /* the drive delivers st_next .. st_end - 1 */
+static uint32_t st_restarts, st_low, st_high, st_err;   /* diagnostics */
+#if OL_BIOS1 /* BIOS-1: the BIOS idle before a read; any other drive use ends a paused stream */
+#define scd_sub_read(p, l, n)  (st_next = -1, st_paused = 0, bios_wait_ready(0), scd_sub_read(p, l, n))
+#define scd_open_file(n)       (st_next = -1, st_paused = 0, bios_wait_ready(0), scd_open_file(n))
+#define scd_bios_call(f, d, a) (st_next = -1, st_paused = 0, scd_bios_call(f, d, a))
+#else
+#define scd_sub_read(p, l, n)  (st_next = -1, scd_sub_read(p, l, n))
+#define scd_open_file(n)       (st_next = -1, scd_open_file(n))
+#define scd_bios_call(f, d, a) (st_next = -1, scd_bios_call(f, d, a))
+#endif /* BIOS-1 */
+static int unbcd(int v) { return (v >> 4) * 10 + (v & 15); }
+static void cd_stream_read(uint8_t *dst, int lba, int n, int file_end)
+{
+    int fails = 0;
+#if OL_BIOS1 && OL_BIOS1_RP /* BIOS-1 item 4 (off): a paused read goes on from where it stopped */
+    if (st_paused) {
+        st_paused = 0;
+        if (lba == st_next && lba < st_end) {
+            bios_wait_ready(0);
+            (scd_bios_call)(0x0009, 0, 0);            /* ROMPAUSEOFF */
+        }
+    }
+#endif /* BIOS-1 */
+    while (n > 0) {
+        if (lba != st_next || lba >= st_end) {
+            int count = file_end - lba;
+            if (count < n) count = n;
+#if OL_BIOS1 /* BIOS-1 */
+            bios_wait_ready(0);
+#endif
+            scd_stream_start(lba, count);
+            st_next = lba; st_end = lba + count;
+            st_restarts++;
+        }
+        uint8_t hdr[4];
+        const int r = scd_stream_sector(dst, hdr, 400000);
+        const int got = unbcd(hdr[0]) * 4500 + unbcd(hdr[1]) * 75 + unbcd(hdr[2]) - 150;
+        if (r == 0 && got < lba && got >= lba - 64) {    /* an earlier sector (the drive's run-up): skip it */
+            st_low++;
+            continue;
+        }
+        if (r != 0 || got != lba) {                      /* failed, or sectors were missed */
+            if (r != 0) st_err++; else st_high++;
+            st_next = -1;                                /* start again at this sector */
+            if (++fails > 64) { scd_sub_read(dst, lba, n); return; }   /* the old way */
+            continue;
+        }
+        st_next++; lba++; n--; dst += 2048;
+    }
+}
+#endif
+
 /* 68K VBlank Tick Macro. Sub-CPU accesses Main CPU Comm Registers via 0xFF8000 */
 #define GET_TICKS read_long(0xFF801C)
 
@@ -66,6 +216,78 @@ extern int do_md_cmd1(int cmd, int arg1);
 extern int do_md_cmd2(int cmd, int arg1, int arg2);
 extern int do_md_cmd3(int cmd, int arg1, int arg2, int arg3);
 
+#if OL_STREAM
+/* STREAM-1: read-ahead.  While the 68000 copies a chunk to the cart, and while the Sub-CPU waits
+   for the next command, the drive goes on delivering sectors; they would be lost (its buffer
+   holds only a few), so cd_pump takes each one as it arrives into st_buf - the start of the
+   next chunk.  cd_chunk_read uses what st_buf holds and reads the rest. */
+#define ST_RING 32                                   /* sectors (64 KB): two chunks */
+static uint8_t st_buf[ST_RING * 2048] __attribute__((aligned(4)));
+static int st_buf_lba = -1, st_buf_n, st_buf_pos;      /* sector st_buf_lba is in slot st_buf_pos */
+extern int wait_md_cmd(void);
+static void cd_pump(void)
+{
+#if OL_BIOS1 && OL_BIOS1_RP /* BIOS-1 item 4 (off): the ring full - the read pauses in place; room - it goes on */
+    if (st_next >= 0 && st_buf_lba >= 0 && st_next < st_end && st_next == st_buf_lba + st_buf_n) {
+        if (!st_paused && st_buf_n >= ST_RING) {
+            (scd_bios_call)(0x0008, 0, 0);            /* ROMPAUSEON */
+            st_paused = 1;
+            return;
+        }
+        if (st_paused) {
+            if (st_buf_n >= ST_RING) return;
+            (scd_bios_call)(0x0009, 0, 0);            /* ROMPAUSEOFF */
+            st_paused = 0;
+        }
+    }
+#endif /* BIOS-1 */
+    if (st_next < 0 || st_buf_lba < 0 || st_buf_n >= ST_RING || st_next >= st_end ||
+        st_next != st_buf_lba + st_buf_n)
+        return;
+    uint8_t hdr[4];
+    const int r = scd_stream_sector(st_buf + ((st_buf_pos + st_buf_n) % ST_RING) * 2048, hdr, 1);
+    if (r == -2) return;                                 /* no sector yet */
+    const int got = unbcd(hdr[0]) * 4500 + unbcd(hdr[1]) * 75 + unbcd(hdr[2]) - 150;
+    if (r == 0 && got < st_next && got >= st_next - 64) { st_low++; return; }   /* run-up */
+    if (r != 0 || got != st_next) { st_next = -1; return; }                    /* lost: start again when asked */
+    st_buf_n++; st_next++;
+}
+/* every 68000 command from here on keeps the drive's sectors coming (0xFF800E: the 68000 is busy).
+   NOT for MD_CMD_DMA_SCREEN (17): send_md_cmd leaves the sub flag set for it and the 68000 waits
+   for wait_md_cmd to clear it, so this pumping wait would never end.  main.c does not use it. */
+static int md_wait_pumping(void)
+{
+    while (read_byte(0xFF800E)) cd_pump();
+    return wait_md_cmd();
+}
+static int md_cmd0_p(int c) { send_md_cmd0(c); return md_wait_pumping(); }
+static int md_cmd1_p(int c, int a) { send_md_cmd1(c, a); return md_wait_pumping(); }
+static int md_cmd2_p(int c, int a, int b) { send_md_cmd2(c, a, b); return md_wait_pumping(); }
+static int md_cmd3_p(int c, int a, int b, int d) { send_md_cmd3(c, a, b, d); return md_wait_pumping(); }
+static int md_cmd4_p(int c, int a, int b, int d, int e) { send_md_cmd4(c, a, b, d, e); return md_wait_pumping(); }
+#define do_md_cmd0 md_cmd0_p
+#define do_md_cmd1 md_cmd1_p
+#define do_md_cmd2 md_cmd2_p
+#define do_md_cmd3 md_cmd3_p
+#define do_md_cmd4 md_cmd4_p
+static void cd_chunk_read(uint8_t *dst, int lba, int n, int file_end)
+{
+    int k = 0;
+    if (st_buf_lba >= 0 && lba >= st_buf_lba && lba < st_buf_lba + st_buf_n) {
+        const int skip = lba - st_buf_lba;               /* sectors read ahead that are not wanted */
+        st_buf_pos = (st_buf_pos + skip) % ST_RING; st_buf_lba = lba; st_buf_n -= skip;
+        k = st_buf_n < n ? st_buf_n : n;
+        for (int i = 0; i < k; i++)
+            memcpy(dst + i * 2048, st_buf + ((st_buf_pos + i) % ST_RING) * 2048, 2048);
+        st_buf_pos = (st_buf_pos + k) % ST_RING; st_buf_lba += k; st_buf_n -= k;
+    }
+    if (k < n) {
+        cd_stream_read(dst + k * 2048, lba + k, n - k, file_end);
+        st_buf_lba = lba + n; st_buf_n = 0; st_buf_pos = 0;   /* the read-ahead goes on from here */
+    }
+}
+#endif
+
 #define MD_CMD_CLEAR_B        4
 #define MD_CMD_CLEAR_A        8
 #define MD_CMD_READ_32X_16    19
@@ -90,7 +312,9 @@ extern int do_md_cmd3(int cmd, int arg1, int arg2, int arg3);
    0 = print_diag() prints nothing at all: every print_diag() call stays in the code, so
    setting 1 again brings all the text back.  (Chilly's white 32X start-up messages come
    from hw_md.s and are not affected.) */
-#define KOBO_DIAG_TEXT        0          /* D32X M1: on - the boot steps must be visible */
+#ifndef KOBO_DIAG_TEXT
+#define KOBO_DIAG_TEXT        0          /* D32X M1: on - the boot steps must be visible (Makefile DIAG=1: on) */
+#endif
 
 /* K30 - BOOT TEXT.  0 = the Genesis display is switched OFF at the very start of main(), so
    neither the green text nor Chilly's white 32X start-up messages appear (dev request): the
@@ -100,10 +324,38 @@ extern int do_md_cmd3(int cmd, int arg1, int arg2, int arg3);
                                                    the 68K; it only writes its heartbeat twice a second. */
 static int sub_quiet = 0;
 static int ol_game_running = 0;   /* OL-2b: STATE 4B10 seen - no more per-pass text */
+#ifndef KOBO_BOOT_TEXT
 #define KOBO_BOOT_TEXT        0          /* K31: on - Chilly's white 32X start-up messages show
                                                    (green text stays off: KOBO_DIAG_TEXT 0) */
+#endif
 
 #define LEGACY_68K_CART 0
+
+#ifndef OL_CART_MB
+#define OL_CART_MB 0                     /* CART-1: 8 or 16 = cart test build (build.sh CART=8/16) */
+#endif
+#ifndef OL_CART_ED
+#define OL_CART_ED 0                     /* CART-ED: 1 = the Mega EverDrive PRO cart test build (CART=ED) */
+#endif
+#ifndef OL_EDSAVE
+#define OL_EDSAVE 0                      /* EDSAVE-1 (Makefile EDSAVE=1, with CART=ED MODE1=1): the settings
+                                            and the save slots in the EverDrive's save bank (bank 31, kept
+                                            on the SD card as bram.srm) instead of the cart's PSRAM, which
+                                            the EverDrive menu wipes.  The cartridge-boot listener (hw_md.s
+                                            MODE1-7, M1SAVE=1) reaches that bank as cart 0x800000. */
+#endif
+#ifndef OL_EDSAVE_NOVERIFY
+#define OL_EDSAVE_NOVERIFY 0
+#endif
+#if OL_EDSAVE
+#define ED_SAVE_68K   0x800000UL         /* EDSAVE-1: the save bank as the 68000 side addresses it */
+/* the bank's layout: the 64 KB save area (settings, old single save, records) at 0, the 16 slots at
+   0x10000 - the same piece numbers as before (CMD 61: bit 8 = a slot piece) */
+static uint32_t ed_save_off(int piece)
+{
+    return (piece & 0x100) ? 0x10000UL + (uint32_t)(piece & 31) * 4096 : (uint32_t)(piece & 15) * 4096;
+}
+#endif
 
 static uint32_t saved_lba = 0;
 /* K10: length of the file opened by CMD 38, kept here (like saved_lba) so CMD 50 never has
@@ -120,6 +372,23 @@ static const char *find_sh2_marker(const char *p, int len)
             return p + i + 5;
     return 0;
 }
+
+#if KOBO_DIAG_TEXT
+/* EDSAVE-D: the save commands traced on row 21 (DIAG=1 launcher): T:<cmd> P<piece> S<step> N<count> */
+static char *trace_tmp;
+static unsigned trace_n57, trace_n58, trace_n61, trace_n62;
+static void trace_save(int cmd, int piece, int step)
+{
+    char tb[48];
+    void print_diag(char *temp, const char *msg, int x, int y);
+    sprintf(tb, "T%02d P%03X S%d 57:%u 58:%u 61:%u 62:%u  ", cmd, piece & 0xFFF, step,
+            trace_n57 % 10000, trace_n58 % 10000, trace_n61 % 100, trace_n62 % 1000);
+    print_diag(trace_tmp, tb, 2, 21);
+}
+#define TRACE_SAVE(c, p, st) trace_save((c), (p), (st))
+#else
+#define TRACE_SAVE(c, p, st) ((void)0)
+#endif
 
 void print_diag(char *temp, const char *msg, int x, int y) {
     if (quiet) return;
@@ -171,6 +440,12 @@ static const char *const ol_level_files[] = {
     "LEVEL7A.PKD", "LEVEL7B.PKD", "CUT2.PKD",    "LEVEL8A.PKD", "LEVEL8B.PKD",
     "LEVEL8C.PKD", "LEVEL10A.PKD","CUT3.PKD",    "LEVEL10B.PKD","CUT4.PKD",
     "LEVEL10C.PKD"
+#if OL_UB
+    /* UB-1 (OL_UB, Makefile UB=1, the default): Unfinished Business - LevelID 21-24, so file
+       100 + id (and 200 + id) finds them like every other level.  A disc without them: CMD 38
+       answers "not found" (length 0), the game then leaves them out of the passport. */
+    , "EGYPT.PKD", "CAT.PKD", "END.PKD", "END2.PKD"
+#endif
 };
 #define OL_LEVEL_COUNT  ((int)(sizeof(ol_level_files) / sizeof(ol_level_files[0])))
 /* FMV-1: the movies, file 300 + movie (the game's order) -> the level slot (2 MB) */
@@ -248,6 +523,18 @@ static uint16_t cdda_track_word;
 static int bios_wait_ready(unsigned int max_ticks)
 {
     (void)max_ticks;
+#if OL_BIOS1 /* BIOS-1: bounded - about 2 s of the 68000's ticks, or 300000 looks - then on anyway */
+    {
+        unsigned int t0 = GET_TICKS;
+        long looks = 0;
+        while (scd_cd_status() & 0x80000000) {
+            bump_fm();
+            if (++looks >= 300000 || GET_TICKS - t0 >= 120)
+                return 0;
+        }
+        return 1;
+    }
+#endif /* BIOS-1 */
     while (scd_cd_status() & 0x80000000) {
         bump_fm();
     }
@@ -429,6 +716,9 @@ int main(void)
 
     char *temp = (char *)0x0C0000;
     char tbuf[64];
+#if KOBO_DIAG_TEXT
+    trace_tmp = temp;
+#endif
     uint32_t build_counter = 0;
     int cart_ok = 0;
 
@@ -499,6 +789,10 @@ int main(void)
     }
 
     uint16_t init_err = InitCD();
+#if OL_BIOS1 /* BIOS-1: spin down after 3 minutes paused (CDBPAUSE, in 1/75 s; the BIOS sets 60 s) */
+    bios_wait_ready(0);
+    scd_bios_call(0x0084, 13500, 0);
+#endif /* BIOS-1 */
 
     {
         unsigned char c = read_byte(SUB_MAIN_FLAG);
@@ -588,6 +882,18 @@ int main(void)
                         do_md_cmd1(MD_CMD_READ_32X_16, 0xA15126),
                         do_md_cmd1(MD_CMD_READ_32X_16, 0xA1512A));
                 if (!ol_game_running) print_diag(temp, tbuf, 2, 19);   /* OL-2b */
+                else if ((hb_pass & 1023) == 0) {
+                    /* EDSAVE-D: in the game, every 16th heartbeat: all eight COMM registers, so a
+                       freeze shows what is pending (C0 = a Sub-CPU command, C4/C6 = the SH2s' own) */
+                    sprintf(tbuf, "G%04X C0 %04X C2 %04X C4 %04X C6 %04X", hb_pass,
+                            do_md_cmd1(MD_CMD_READ_32X_16, 0xA15120), do_md_cmd1(MD_CMD_READ_32X_16, 0xA15122),
+                            do_md_cmd1(MD_CMD_READ_32X_16, 0xA15124), do_md_cmd1(MD_CMD_READ_32X_16, 0xA15126));
+                    print_diag(temp, tbuf, 2, 19);
+                    sprintf(tbuf, "C8 %04X CA %04X CC %04X CE %04X        ",
+                            do_md_cmd1(MD_CMD_READ_32X_16, 0xA15128), do_md_cmd1(MD_CMD_READ_32X_16, 0xA1512A),
+                            do_md_cmd1(MD_CMD_READ_32X_16, 0xA1512C), do_md_cmd1(MD_CMD_READ_32X_16, 0xA1512E));
+                    print_diag(temp, tbuf, 2, 20);
+                }
 #endif
             }
         }
@@ -599,7 +905,11 @@ int main(void)
         if (cmd == 0) {                  /* HW6: idle - pause ~0.2 ms before the 68K reads COMM0
                                             again (fewer reads while the SH2 may be writing it) */
             volatile int k;
+#if OL_STREAM
+            for (k = 0; k < 150; k++) { if ((k & 3) == 0) cd_pump(); }   /* STREAM-1: read ahead */
+#else
             for (k = 0; k < 150; k++) { }
+#endif
         }
 
         /* KOBO K5 - PAD FAST PATH.  WHY: the SH2 asks for the pad (CMD 48) every frame and
@@ -701,11 +1011,28 @@ int main(void)
         else if (cmd == CMD_CHUNK_TO_CART || cmd == CMD_CHUNK_COMPARE) {
             int chunk = do_md_cmd1(MD_CMD_READ_32X_16, 0xA15122);
             int novfy = chunk & 0x8000;          /* OL-13: level loads skip the read-back */
+#if OL_FMVRING
+            /* FMV-2 (OL_FMVRING, Makefile FMVRING=1, the default): COMM2 bit 14 = ring mode for a
+               movie that plays while it streams: file chunk (COMM2 & 0x1FFF) goes to ring slot
+               chunk % 60 of the level slot (60 x 32 KB), or with bit 13 to slot 60 (the copy of
+               slot 0 after the ring's end, so a movie chunk across the wrap stays in one piece).
+               The 68000 copies 4 KB at a time (short RV stalls for the SH2s playing the movie). */
+            int ring = chunk & 0x4000, guard = chunk & 0x2000;
+            chunk &= ring ? 0x1FFF : 0x7FFF;
+#else
             chunk &= 0x7FFF;
+#endif
             int length = do_md_cmd1(MD_CMD_READ_32X_32, 0xA15128);
             int off = chunk * 32768;
             int n = 0, bytes, p, k, bad = 0;
             uint32_t coff = CART_IMG_BASE + (uint32_t)cur_img * CART_SLOT + (uint32_t)off;
+            int piece = 0x4000;
+#if OL_FMVRING
+            if (ring) {
+                coff = CART_IMG_BASE + (uint32_t)cur_img * CART_SLOT + (uint32_t)(guard ? 60 : chunk % 60) * 32768;
+                piece = 0x1000;
+            }
+#endif
 
             if (off < length) n = (length - off + 2047) / 2048;
             if (n > 16) n = 16;
@@ -742,12 +1069,39 @@ int main(void)
             }
 #else
             if (n > 0) {
+#if OL_STREAM
+                cd_chunk_read((uint8_t *)0x0C0000, saved_lba + chunk * 16, n,   /* STREAM-1 */
+                              (int)(saved_lba + (saved_len + 2047) / 2048));
+#else
                 scd_sub_read((void *)0x0C0000, saved_lba + chunk * 16, n);   
+#endif
                 switch_banks();                                   
+#if OL_FMVRING
+                /* FMV-2: COMM12 bit 15 while the cart is written in ring mode: the slave SH2 (the
+                   movie's sound) does not read the cart then, so RV never holds it */
+                if (ring) do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA1512C, 0x8000);
+#endif
+#if OL_CARTW
+                /* CARTW-1 (OL_CARTW, Makefile CARTW=1, the default): the 68000 copies words
+                   (hw_md.s command 27, safe_cart_xfer_w: 15 cycles a byte) instead of bytes
+                   (command 33: 42 cycles a byte).  Every chunk reaches the cart almost 3 times
+                   faster, and RV (the SH2s locked out of the cart) is on for a third of the time.
+                   Command 27 masks the 68000's interrupts, so the pieces are 4 KB (8 ms, less than
+                   a frame: the vblank waits, it is never lost).  Arguments: source, destination. */
+                (void)piece;
+                if (cmd != CMD_CHUNK_COMPARE)
+                    for (p = 0; p < bytes; p += 0x1000)
+                        do_md_cmd3(MD_CMD_SAFE_CART_XFER_W, 0x200000 + p, 0x400000 + coff + p,
+                                   bytes - p < 0x1000 ? bytes - p : 0x1000);
+#else
                 if (cmd != CMD_CHUNK_COMPARE)          /* CMD 47: compare only, no write */
-                    for (p = 0; p < bytes; p += 0x4000)
+                    for (p = 0; p < bytes; p += piece)
                         do_md_cmd3(MD_CMD_CHILLY_RV_MEMCPY, 0x400000 + coff + p, 0x200000 + p,
-                                   bytes - p < 0x4000 ? bytes - p : 0x4000);
+                                   bytes - p < piece ? bytes - p : piece);
+#endif
+#if OL_FMVRING
+                if (ring) do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA1512C, 0);
+#endif
 #if CART_VERIFY_READBACK
                 do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15104, (int)(coff >> 20) & 3);   
                 for (p = 0; !novfy && p < bytes; p += 0x4000)
@@ -760,7 +1114,21 @@ int main(void)
                 {   
                     volatile uint8_t *disc = (volatile uint8_t *)0x0C0000;
                     volatile uint8_t *cart = (volatile uint8_t *)0x0C8000;
+#if OL_STREAM
+                    {   /* STREAM-1: four bytes at a time, pumping; the byte loop below finds the place */
+                        const volatile uint32_t *dw = (const volatile uint32_t *)disc;
+                        const volatile uint32_t *cw = (const volatile uint32_t *)cart;
+                        int w;
+                        for (w = 0; !novfy && w < bytes / 4; w++) {
+                            if ((w & 255) == 0) cd_pump();
+                            if (dw[w] != cw[w]) break;
+                        }
+                        k = novfy ? bytes : w * 4;
+                    }
+                    for (; !novfy && k < bytes; k++) {
+#else
                     for (k = 0; !novfy && k < bytes; k++) {
+#endif
                         if (disc[k] != cart[k]) {
                             sprintf(tbuf, "MISMATCH C%d +%05X DISC %02X CART %02X ", chunk, k,
                                     disc[k], cart[k]);
@@ -802,6 +1170,9 @@ int main(void)
 #endif
                     n == 0 ? "EMPTY" : bad ? "BAD" : (CART_VERIFY_READBACK ? "OK" : "NOVFY"));
             print_diag(temp, tbuf, 2, 13);
+#if OL_FMVRING
+            if (ring) bad |= 0x100;              /* FMV-2: "ring mode known" - the SH2 tests it */
+#endif
             do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA1512C, bad);   /* HW4: 16-bit COMM12 - COMM14 is the heartbeat */
             do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15120, 0);
         }
@@ -854,7 +1225,7 @@ int main(void)
             while (1) { }
         }
         else if (cmd == 44) {
-#if !SLIDESHOW_DEBUG
+#if !SLIDESHOW_DEBUG && !KOBO_DIAG_TEXT
             if (!quiet) { do_md_cmd0(MD_CMD_CLEAR_B); do_md_cmd0(MD_CMD_CLEAR_A); quiet = 1; }
 #endif
             do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15120, 0);
@@ -915,7 +1286,16 @@ int main(void)
             /* K36 - CMD 54 "music off": BIOS MSCSTOP (the same call cdda_start makes first).
                Music on again = CMD 45 as always. */
             bios_wait_ready(0);
+#if OL_BIOS1 /* BIOS-1: playing (or scanning) -> MSCPAUSEON: silent, the disc keeps spinning for the load */
+            {
+                const int bst = (scd_cd_status() >> 24) & 0x7F;   /* the BIOS status word's high byte */
+                if (bst == 0x01 || bst == 0x03)
+                    scd_bios_call(0x0003, 0, 0);
+            }
+            bios_wait_ready(0);
+#else
             scd_bios_call(0x0002, 0, 0);
+#endif /* BIOS-1 */
             do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15120, 0);
         }
         else if (cmd == 56 || cmd == 59) {
@@ -928,6 +1308,10 @@ int main(void)
             /* K36 - CMD 57 get / CMD 58 put one word of the 128-byte buffer: COMM2 = word index,
                COMM8 = value (58: written by the SH2 before the command; 57: our reply). */
             int wi = do_md_cmd1(MD_CMD_READ_32X_16, 0xA15122) & (BRAM_BYTES / 2 - 1);   /* OL-5 */
+#if KOBO_DIAG_TEXT
+            if (cmd == 58) trace_n58++; else trace_n57++;
+            if (((trace_n57 + trace_n58) & 255) == 0) TRACE_SAVE(cmd, wi, 0);
+#endif
             if (cmd == 58) {
                 int v = do_md_cmd1(MD_CMD_READ_32X_16, 0xA15128);
                 bram_buf[wi * 2] = (uint8_t)(v >> 8); bram_buf[wi * 2 + 1] = (uint8_t)v;
@@ -941,24 +1325,132 @@ int main(void)
                0x3F0000 + COMM2 * 4 KB.  The SH2 cannot write the cart; the 68000 can (RV method,
                exactly as CMD 46).  Read back through the 32X window and compared.
                Reply COMM12: 1 ok, 0 failed. */
+#if OL_SLOTS
+            /* SLOTS-1 (OL_SLOTS, Makefile SLOTS=1, the default): COMM2 bit 8 set = a piece of the
+               save slot area, cart 0x060000 + (COMM2 & 31) * 4 KB (OpenLara's 16 save slots, between
+               the game and Caves); reply 0x101 instead of 1, so the SH2 knows the slots are there. */
+            int piece = do_md_cmd1(MD_CMD_READ_32X_16, 0xA15122);
+            int slot_area = piece & 0x100;
+            uint32_t coff = slot_area ? CART_IMG_BASE + 0x060000 + (uint32_t)(piece & 31) * 4096
+                                      : CART_IMG_BASE + 0x3F0000 + (uint32_t)(piece & 15) * 4096;
+#else
             int piece = do_md_cmd1(MD_CMD_READ_32X_16, 0xA15122) & 15;
             uint32_t coff = CART_IMG_BASE + 0x3F0000 + (uint32_t)piece * 4096;
+#endif
             int k, ok = 1;
             volatile uint8_t *wr = (volatile uint8_t *)0x0C0000;
+#if KOBO_DIAG_TEXT
+            trace_n61++;
+#endif
+            TRACE_SAVE(61, piece, 1);                   /* (prints before the buffer is filled) */
             for (k = 0; k < 4096; k++) wr[k] = bram_buf[k];
             switch_banks();
+#if OL_EDSAVE
+            /* EDSAVE-1: into the EverDrive's save bank, and read back from it (both through the
+               listener's window-1 route: RV = 1, W on for the write only) */
+            (void)coff;
+            do_md_cmd3(MD_CMD_CHILLY_RV_MEMCPY, ED_SAVE_68K + ed_save_off(piece), 0x200000, 4096);
+#if KOBO_DIAG_TEXT
+            switch_banks(); TRACE_SAVE(61, piece, 2); switch_banks();   /* written */
+#endif
+#if OL_EDSAVE_NOVERIFY
+            /* EDSAVE-D2 (Makefile NOVERIFY=1, a diagnostic): no read-back - the buffer is copied over
+               itself so the compare below passes.  Tells whether the 68000's read of the bank (RV = 1)
+               is what freezes the game after a save. */
+            { volatile uint8_t *w2 = (volatile uint8_t *)0x0C8000; switch_banks(); for (k = 0; k < 4096; k++) w2[k] = bram_buf[k]; switch_banks(); }
+#else
+            do_md_cmd3(MD_CMD_CHILLY_RV_MEMCPY, 0x208000, ED_SAVE_68K + ed_save_off(piece), 4096);
+#endif
+#if KOBO_DIAG_TEXT
+            switch_banks(); TRACE_SAVE(61, piece, 3); switch_banks();   /* read back */
+#endif
+#else
             do_md_cmd3(MD_CMD_CHILLY_RV_MEMCPY, 0x400000 + coff, 0x200000, 4096);
             do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15104, (int)(coff >> 20) & 3);
             do_md_cmd3(MD_CMD_CHILLY_MEMCPY, 0x208000, 0x900000 + (coff & 0xFFFFF), 4096);
+#endif
             switch_banks();
             {
                 volatile uint8_t *cart = (volatile uint8_t *)0x0C8000;
                 for (k = 0; k < 4096; k++)
                     if (cart[k] != bram_buf[k]) { ok = 0; break; }
             }
+#if OL_SLOTS
+            if (ok && slot_area) ok = 0x101;        /* SLOTS-1 */
+#endif
+#if OL_EDSAVE
+            if (ok) ok |= 0x200;                    /* EDSAVE-1: it went to the save bank */
+#endif
+            TRACE_SAVE(61, piece, ok ? 4 : 9);
             do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA1512C, ok);
             do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15120, 0);
         }
+#if OL_CART_ED
+        else if (cmd == 62) {
+            /* EDSAVE-1 - CMD 62 "save piece in": COMM2 = a piece (as CMD 61 numbers them) -> the 4 KB
+               buffer, which the SH2 then reads word by word with CMD 57; COMM2 = 0x8000 asks only what
+               this Sub-CPU does.  Reply COMM12: 1 | 0x100 (save slots, SLOTS-1) | 0x200 (the saves
+               are in the EverDrive's save bank: read them this way, the cart has none). */
+            int piece = do_md_cmd1(MD_CMD_READ_32X_16, 0xA15122);
+            int caps = 1 | (OL_SLOTS ? 0x100 : 0) | (OL_EDSAVE ? 0x200 : 0);
+#if KOBO_DIAG_TEXT
+            trace_n62++;
+#endif
+            TRACE_SAVE(62, piece, 1);
+#if OL_EDSAVE
+            if (piece != 0x8000) {
+                int k;
+                volatile uint8_t *rd = (volatile uint8_t *)0x0C8000;
+                switch_banks();
+                do_md_cmd3(MD_CMD_CHILLY_RV_MEMCPY, 0x208000, ED_SAVE_68K + ed_save_off(piece), 4096);
+                switch_banks();
+                TRACE_SAVE(62, piece, 2);
+                for (k = 0; k < 4096; k++) bram_buf[k] = rd[k];
+            }
+#endif
+            TRACE_SAVE(62, piece, 3);
+            do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA1512C, caps);
+            do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15120, 0);
+        }
+#endif
+#if OL_CART_MB
+        else if (cmd == 68) {
+            /* CART-1 (test builds only: CART=8 / CART=16 bash build.sh) - CMD 68 "cart page":
+               COMM2 = page 1-7 for window 1 (cart 2-4 MB) of the 16MB-PCB-CD32X.  The 68000
+               writes the page as ONE even byte to 0xA130F2 (the board latches /UWR, D8-D10)
+               with the existing listener routine 26 (safe_cart_xfer: interrupts off, RV = 1,
+               byte copy, RV = 0).  No listener change.  Window 0 (the program) is never paged.
+               Reply COMM12: 1 done, 0 refused.  docs: CD32X_SRAM_PAGING_PROPOSAL.md */
+            int page = do_md_cmd1(MD_CMD_READ_32X_16, 0xA15122) & 0xFFFF;
+#if OL_CART_ED
+            /* CART-ED (CART=ED bash build.sh): the Mega EverDrive PRO, booted with EDBOOT.BIN, as the
+               RAM cart.  Its extended SSF mapper has 512 KB windows: window 1 of the 16MB-PCB design
+               (cart 2-4 MB) is the EverDrive's windows 4-7, CTRL4-7 at 0xA130F8-0xA130FE.  Page p =
+               banks 4p .. 4p+3, so pages 1-6 are banks 4-27; page 7 (banks 28-31: the EverDrive's save
+               area and its own software) is refused.  The four registers are written as words by the
+               existing listener routine 27 (safe_cart_xfer_w: interrupts off, RV = 1, word copy,
+               RV = 0) - the write edtest proved on the console.  No listener change. */
+            int ok = page >= 1 && page <= 6;
+            if (ok) {
+                int k;
+                for (k = 0; k < 4; k++) { PB(2 * k) = 0; PB(2 * k + 1) = (uint8_t)(4 * page + k); }
+                switch_banks();                                   /* Word RAM -> 68000 */
+                do_md_cmd3(MD_CMD_SAFE_CART_XFER_W, XM(0), 0xA130F8, 8);   /* CTRL4-7 */
+                switch_banks();
+            }
+#else
+            int ok = page >= 1 && page <= 7;
+            if (ok) {
+                PB(0) = (uint8_t)page;
+                switch_banks();                                   /* Word RAM -> 68000 */
+                cx(XM(0), 0xA130F2, 1);                           /* src, dst, 1 byte */
+                switch_banks();
+            }
+#endif
+            do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA1512C, ok);
+            do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15120, 0);
+        }
+#endif
         else if (cmd == 53) {
             /* K33 - CMD 53 "load sound effects": KOBOSFX.BIN -> PCM chip.  Reply in COMM12:
                number of effects (0 = failed). */
@@ -975,6 +1467,9 @@ int main(void)
                32X picture shows alone; on brings everything back (it stays in video RAM).
                WHY: the 32X priority bit alone did not hide the text reliably (K17/K18). */
             int on = do_md_cmd1(MD_CMD_READ_32X_16, 0xA15122) & 1;
+#if KOBO_DIAG_TEXT
+            on = 1;                                     /* EDSAVE-D: the diagnostic launcher keeps the text on */
+#endif
             do_md_cmd1(MD_CMD_SET_VDP_REG, on ? 0x8174 : 0x8134);
             do_md_cmd2(MD_CMD_WRITE_32X_16, 0xA15120, 0);
         }

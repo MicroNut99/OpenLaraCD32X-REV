@@ -1,3 +1,14 @@
+> **Branch `sdcard` (25 Dec 2026): OpenLara32X_SDFX - the game from a flash cart's SD card.**
+> On the **Mega EverDrive PRO** with **no Sega CD**: the levels, pictures and movies load from the card, the saves go
+> to a file on it, and the music is streamed from the card through a sound core in the cart's FPGA (stereo, 44,100 Hz,
+> 4-bit ADPCM). On the **X series** (X7): the same loading, the music from a disc in the Sega CD.
+> **State: V4 (PRO) and X V1 run in the ares emulator only - not yet on a console.** The sound core itself runs on the
+> console under DOOM32X_SDFX. How it works, how to build it, what is on the card: [OpenLaraCD32X/SD.md](OpenLaraCD32X/SD.md).
+> This branch is OpenLara CD32X **v1.8** (the disc build, `OpenLaraCD32X/build.sh`; its notes:
+> [docs/README_v1.8.md](docs/README_v1.8.md), [docs/OPENLARA_CD32X_RELEASE.md](docs/OPENLARA_CD32X_RELEASE.md)) with the
+> SD builds beside it (`OpenLaraCD32X/build_sd.sh`). The engine patch: [engine/](engine/README.md). The text below is
+> `main`'s (v1.4). No game data is in this repository.
+
 # Tomb Raider for Sega CD + 32X (OpenLara CD32X)
 
 Tomb Raider (1996) on the **Sega CD32X**, built on XProger's **OpenLara** 32X engine. **Version 1.4.**

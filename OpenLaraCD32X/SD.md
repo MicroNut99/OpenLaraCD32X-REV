@@ -1,0 +1,169 @@
+# OpenLara32X_SDFX: the game from the SD card (SD-1)
+
+OpenLara CD32X v1.8 with **no Sega CD and no boot stack**: one 4 MB `.32x` started from the Mega EverDrive PRO's menu,
+and a folder on the SD card. The levels, the pictures, the movies, the music and the saves come from the card while
+the game runs. Built on the findings of SDCard-DeepStorage (`medpro/`, `doom32xsd/`).
+
+**State: V4 (the PRO: the music streamed, stereo at 44,100 Hz - the sound core is DOOM32X_SDFX V18's, kit 6, which runs on the console under DOOM) and X V1 (the X series) run in the ares emulator only. The game itself is not yet on a console.**
+
+```
+VERSION=V1 bash build_sd.sh             ->  sd_out/OpenLara32X_SDFX/      the Mega EverDrive PRO
+SDCART=X VERSION=V1 bash build_sd.sh    ->  sd_out_x/OpenLara32X_SDFX/    the Mega EverDrive X series (below)
+```
+Copy the folder to the card's root.
+
+## The card
+
+```
+/OpenLara32X_SDFX/                 the name is fixed: the game opens /OpenLara32X_SDFX/<file>
+    OpenLara32X_SDFX_V1.32x        start this from the EverDrive's menu
+    mega-pro.rbf                   the sound core, kit 6 (DOOM32X_SDFX V18's: fpga/doomsfx6 here)
+    TITLE.PKD ... END2.PKD         the levels, with their sound banks (as on the disc)
+    IMAGE17.RAW ...                the loading pictures and the credits
+    CORE.ROQ ...                   the movies
+    MUS02.BIN ... MUS59.BIN        the music: game track N = MUSNN.BIN (tools/ol_sd_music.py)
+    OPENLARA.SAV                   the saves (192 KB; build_sd.sh makes an empty one only if there is none)
+```
+No `.cue` beside the `.32x`: with one the EverDrive turns MD+ on and its MCU stops answering the card's commands.
+
+## How it works
+
+The engine is the CD32X one, built with `make CD32X=1 SD=1`. It still asks for everything with the CD32X command
+numbers in COMM0 - but the game's **own 68000 program** answers them (`sd/ol_sd.c`, installed as
+`OpenLara-src/src/platform/32x/src-md/ol_sd.c`), from the card, through the cart's MCU.
+
+| Command | On the disc | Here |
+|---|---|---|
+| 38 open a file | the Sub-CPU's file table | the same numbers -> a name in the folder: FINFO, FOPN |
+| 46 a 32 KB chunk into the cart | CD read, the 68000 copies | **the MCU copies it itself** (FPTR, FRD_MEM): about 8 ms |
+| 46 in ring mode (a movie that streams) | the same, 4 KB pieces | the same call, the chunk into its ring slot |
+| 45 / 54 music | CD audio | `MUSnn.BIN` into the sound core's memory, the core plays it (below) |
+| 48 the pad | the Sub-CPU's copy | the 68000's own vblank reading |
+| 57 / 58 / 61 / 62 the saves | the cart, or the EverDrive's bank 31 | `OPENLARA.SAV` (below) |
+| 52 the Genesis display | | the same |
+| 53 the PCM pack, 68 the page | | answered, nothing to do (the effects are the 32X PWM mixer's, SFX-2) |
+| 60 | | the 68000's last failure (which command, what the MCU said) |
+
+**The rules** (console findings, SDCard-DeepStorage): the MCU's registers answer only with RV = 1, and with RV = 1
+nothing may read the cart - on this cart an SH2 read then returns garbage, a 68000 read never ends.
+
+- All of `ol_sd.c` is in the 68000's work RAM, with no string, table or library call in the cart.
+  `tools/ol_sd_lint.py` checks the linked program and stops the build.
+- **Both SH2s wait in SDRAM while the MCU is used.** The 68000 raises the 32X command interrupt; each SH2 answers
+  with its byte of COMM14 (A5 master, 5A slave) and stays in its handler, interrupts masked, until the 68000 clears
+  COMM14. So a park works whatever the SH2s were doing - also in the middle of a movie.
+- **The sound does not stop in a park.** The slave's wait (`sdParkSlave`, in SDRAM) starts the next PWM block when
+  one ends: the movie's next ready block, or the effects' other block (the ended one is mixed after the park).
+  Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
+  with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
+
+## The music
+
+**V4 (25 Dec 2026): streamed, 44,100 Hz.** The core is kit 6 (`fpga/doomsfx`, DOOM32X_SDFX V18 / V19: the same
+`mega-pro.rbf`). A track is `MUSnn.BIN`, stereo, IMA ADPCM at the source's rate (`tools/ol_sd_music.py`: a 44,100 Hz
+track every sample - 44,100 bytes a second, a quarter of the disc's data), of any length. Command 45 opens it and
+puts its first pieces into the cart's 512 KB SRAM chip (the MCU's 0x1000000: a ring the core plays from through a
+queue of its own; nothing else uses that chip) - 384 KB for the title and a looping track (a level's ambience), 64 KB
+for a track that plays once (it starts in play: about 25 ms); the core plays at once. After every pad command, and
+before every chunk a load reads, the SH2 asks for the next 8 KB (command 47) while the ring has room (two a frame
+until 128 KB are ahead). The track's file stays open on the card between pieces; a level's or the save's file takes
+the MCU's one handle and the next piece opens the track again. If the core ever passes what the ring holds, the track
+starts again. **Under the frame counter (Detail > FPS) two numbers show while a track streams: the milliseconds a
+second both SH2s stood still for the music (the 68000 times each piece by the Genesis' lines), and the samples the
+core held this track (0 when all is well).** In ares: 14-16 ms a second in Caves (17 frames a second), 0 held, the
+ambience looping a minute with its left and right tones apart. The game asks the core for its kit: below 6, no music.
+
+What follows is V3 (kit 4: the whole file in the cart's second chip before it plays), kept for its findings.
+
+The cart's FPGA sound core has one music voice: a file of IMA ADPCM at 22,050 Hz in the cart's second memory chip.
+A track is `MUSnn.BIN`.
+
+**Kit 4 (V3): the voice plays stereo.** DOOM32X_SDFX's core (kit 3) plays mono files from a 4 MB room beside its
+effects bank. Kit 4 (`fpga/doomsfx4`) adds: a stereo file (its header's word 1 bit 0: a byte a frame, the left
+sample's nibble high, the right one's low, a decoder a side), and MUSIC's flags bit 1: the file at the start of the
+chip (cart 0x800000) - OpenLara has no effects bank, so a track has 6 MB (4 minutes 45 s in stereo; the longest
+track is 3 minutes 15 s). A mono file plays as in kit 3, sample for sample, so the same `.rbf` serves DOOM.
+In Verilator the core equals the C model (`fpga/doomsfx4/model`), 0 samples different: stereo at both places, mono,
+no music. **Not built with Quartus yet, not on the console**: `fpga/doomsfx4/quartus/build_doomsfx.bat`.
+The game asks the core for its kit: below 4 it plays no music (a stereo file would be noise on kit 3).
+
+- On the title the whole file is copied at once (the theme: 4.3 MB in stereo, about a second).
+- In a level the file is opened and **two 32 KB pieces come with every pad command** (once a frame), each in a park
+  of its own: the game never stops for a track. The ambience (2.6 MB in stereo) plays 2-3 s after it was asked
+  for; a cue of 5 s at once.
+- The engine stops the music before every level, picture and movie load, as it did for the CD drive: the MCU never
+  copies while the core plays.
+- Without the `.rbf` the game runs with effects and no music.
+
+## The saves
+
+`OPENLARA.SAV` is the 64 KB save area (settings, records) and the 16 slots, laid out as the EDCD launcher's save bank.
+
+- At the start the MCU copies it into the cart's bank 15; reads come from there.
+- A save writes its 4 KB piece into the bank, reads it back, then writes the file in place (FOPN read + write, FPTR,
+  FWR, FCLOSE). The file's size never changes: nothing is created or grown on the card.
+- A piece that did not change is not written. The record "this level is in the cart" (piece 14) stays in the bank.
+- No file on the card: saves work until the power goes.
+- The EverDrive's own save bank (31) is not used, and the header declares no save RAM (with one, the MCU did not
+  answer in DOOM32X_SDFX's console runs).
+
+**New on the console with this build: FWR (a file write).** Everything else here is what DOOM32X_SDFX does on the
+console already. If FWR fails there, the save still holds for the session and command 61 answers with bit 10 set.
+
+## Screens that mean something
+
+- **Blue**: the cart's MCU never answered - not a Mega EverDrive PRO, or a `.cue` beside the ROM.
+- **Red**: a level file is not in `/OpenLara32X_SDFX/`.
+
+## The cart's memory
+
+| Where | What |
+|---|---|
+| bank 0 (cart 0x000000) | the game (320 KB) |
+| 0x080000-0x1FFFFF | Caves (the title's level), as on the RAM cart |
+| 0x200000-0x3FFBFF | the level slot; a movie's ring; the pictures |
+| 0x3FFC00-0x3FFFFF | the sound core's window: a read there is a command. Nothing is loaded over it |
+| bank 15 (FCI 0x780000) | the saves' copy |
+| the second chip, 0x800000-0xDFFFFF | the sound core's music (6 MB) |
+Banks 28-31 are never used.
+
+## Files
+
+| | |
+|---|---|
+| `build_sd.sh` | the build (applies `openlara-sd.patch` once; everything in it is behind `SD=1`) |
+| `openlara-sd.patch` | the engine's changes: `main.cpp`, `sound.cpp`, `fmv.inc`, `sfx.inc`, `crt0.s`, `Makefile`, `src-md/crt0.s`, `src-md/main.c`, `src-md/Makefile` |
+| `sd/ol_sd.c` | the 68000's answers (the PRO; the X series under `OLSDX`) |
+| `sd/ol_x7.h` | the X series' card: SPI, the sector stream, FAT32 |
+| `sd/sdfx.h` | the sound core's commands |
+| `tools/ol_sd_rom.py` | the 4 MB cartridge and its header |
+| `tools/ol_sd_music.py`, `tools/ol_ima_enc.c` | the music files |
+| `tools/ol_sd_lint.py` | the build check |
+
+The disc build (`build.sh`) is as before: with the patch applied it builds the same game (checked in ares: the EDCD
+launcher reaches the title).
+
+## The Mega EverDrive X series (`SDCART=X`)
+
+These carts have no MCU for a game and no FPGA core a game can load. The same engine, the same commands; the 68000
+answers them another way (`sd/ol_sd.c` under `OLSDX`, `sd/ol_x7.h`):
+
+| | The PRO | The X series |
+|---|---|---|
+| The card | the MCU's file commands | **SPI, FAT32 by the game** - DOOM32X_SDFX's X7 code (ran on the owner's X7: 202 KB/s) |
+| A 32 KB chunk into the cart | the MCU's own copy, 8 ms | 64 sectors read straight into the cart (window 1, W on): about 160 ms |
+| A level | about 2 s | about 8-10 s |
+| Movies | all, streamed | **only those that fit the cart whole** (under 1.94 MB: CORE, ESCAPE, MANSION, PYRAMID). The card is too slow to stream one while it plays; the others are left out, without a message |
+| Music | the sound core | **CD audio from a Sega CD** (Mode 1: the engine's own `InitCD` and `cd.s`): the OpenLara CD32X disc in the drive, disc track N = game track N. No Sega CD or no disc: no music |
+| Saves | `OPENLARA.SAV` through the MCU | `OPENLARA.SAV`'s own sectors: read when asked, written in place - only a sector that changed, then read back. The file must carry its mark at 0xF000 (`tools/ol_sd_rom.py --sav`), or nothing is written |
+| Header | `J6`, no save RAM entry | `J6CM` and the 32 KB save RAM entry, as the X7 probe that ran on the console |
+| CTRL0 | 0x8000 / 0xA000 | 0xC000 / 0xE000 (the X bit) |
+
+Only the 4 MB of the game's own banks are used: nothing above bank 7.
+**New on the console with the X build:** the Sega CD started in Mode 1 by the engine's own code, and a sector write
+to the card (DOOM32X_SDFX's X7 build has the same write; its console result is not known here).
+
+## Not done
+
+- Uncompressed CD audio on the PRO (V4: 44,100 Hz stereo, 4-bit ADPCM - a quarter of the disc's data).
+- Streamed movies on the X series.

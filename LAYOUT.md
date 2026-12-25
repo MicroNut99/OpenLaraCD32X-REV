@@ -7,3 +7,13 @@
 | `include/` (if present) | shared headers the Makefiles include |
 | `engine/` | the OpenLara engine changes as a patch (clone upstream next to `OpenLaraCD32X/` as `OpenLara-src`) |
 | `docs/`, `licenses/` | handoff document, licences |
+
+## Branch `sdcard`
+
+| Folder | What |
+|---|---|
+| `OpenLaraCD32X/build_sd.sh`, `SD.md` | the SD card builds (OpenLara32X_SDFX) and their document |
+| `OpenLaraCD32X/sd/` | the 68000's SD access for the Mega EverDrive PRO (its MCU) and the X series (SPI, FAT32), and the SH2's header for the sound core |
+| `OpenLaraCD32X/fpga/doomsfx6/` | the PRO's sound core, kit 6 (source: model, RTL, mapper wrapper, Quartus project, test bench). The built `mega-pro.rbf` is in SDCard-DeepStorage, `doom32xsd/fpga/rbf/kit6/` |
+| `OpenLaraCD32X/openlara-*.patch` | the SD part of the engine alone, and the options `build.sh` switches |
+| `docs/` | v1.8's documents |

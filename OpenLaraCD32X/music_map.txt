@@ -4,37 +4,29 @@
 #
 # The engine asks for the ORIGINAL game's track numbers (2-59).  The disc is built so that
 # disc track N = game track N.  Every number NOT listed here becomes 2 s of silence.
-#   2-5, 57-59   loop (title music, level ambience)       everything else plays once
-#   4            title / menu music (the engine's TRACK_TR1_TITLE)
-#   3            the inventory/passport plays this one
+#
+# ORIG-1: the music as in the original game (PlayStation / Saturn) - every track below is the
+# game's own, from the PlayStation soundtrack set (TombRaider1/Assets/music, track02-59.flac,
+# converted to soundtrack_wav/trNN.wav).  The levels have no music of their own any more: each
+# loops its ambience, the floor spots play their music once (sound.cpp, ORIG-1).
+#   2            the title: the main theme (loops)
+#   3, 4         music the floor spots trigger ("Tomb of Tihocan", "The City of Khamoon" on the album)
+#   5, 57-59     the level ambience (loops): 5 caves, 57 water, 58 wind, 59 pyramid
+#   6-21         music the floor spots trigger
 #   13           secret found
-#   5, 57-59     level ambience (Caves, Cistern, wind, Pyramid) - not on the album
-#   22-25        cut-scene sound (voices) - not on the album: from the game CD, see below
-#   6-21         music cues the levels trigger - fill in as you like (see the album list)
-02  00_01
-03  00_01
-04  00_01
-13  00_14
-05  00_01
-
-# OL-11: each level's own music (disc track 60 + level; 66/72/77/79 = cut-scenes)
-60  00_01    # title / menu
-61  00_08    # Lara's Home
-62  00_15    # Caves
-63  00_16    # City of Vilcabamba
-64  00_05    # Lost Valley
-65  00_06    # Tomb of Qualopec
-67  00_02    # St. Francis' Folly
-68  00_18    # Colosseum
-69  00_23    # Palace Midas
-70  00_19    # The Cistern
-71  00_03    # Tomb of Tihocan
-73  00_11    # City of Khamoon
-74  00_17    # Obelisk of Khamoon
-75  00_07    # Sanctuary of the Scion
-76  00_24    # Natla's Mines
-78  00_22    # Atlantis
-80  00_04    # The Great Pyramid
+#   22-25        cut-scene sound (voices + music) - from the game CD, see below
+#   26-56        voice lines: 26-50 Lara's Home hints, 51-56 Baldy, the cowboy, Larson, Natla,
+#                Pierre and the skater
+# The album files (00_NN) and disc tracks 60-80 (the album music each level played before,
+# OL-11) are no longer used: those tracks are 2 s of silence.  music_map.txt.pre_orig1 is the old map.
+02  tr02
+03  tr03
+04  tr04
+05  tr05
+13  tr13
+57  tr57
+58  tr58
+59  tr59
 
 # v1.3: the cut-scenes' sound (voices + music) from the original game CD -
 # tools/nrg_cut_audio.py copies it into soundtrack_wav/ (see README)
@@ -42,3 +34,51 @@
 23  cut23    # Qualopec cut-scene
 24  cut24    # Natla's Mines cut-scene
 25  cut25    # Tihocan cut-scene
+
+# CUES-1: the game's own cues (6-21) and voice lines (26-56), tools/import_tr1_music.py
+06  tr06
+07  tr07
+08  tr08
+09  tr09
+10  tr10
+11  tr11
+12  tr12
+14  tr14
+15  tr15
+16  tr16
+17  tr17
+18  tr18
+19  tr19
+20  tr20
+21  tr21
+26  tr26
+27  tr27
+28  tr28
+29  tr29
+30  tr30
+31  tr31
+32  tr32
+33  tr33
+34  tr34
+35  tr35
+36  tr36
+37  tr37
+38  tr38
+39  tr39
+40  tr40
+41  tr41
+42  tr42
+43  tr43
+44  tr44
+45  tr45
+46  tr46
+47  tr47
+48  tr48
+49  tr49
+50  tr50
+51  tr51
+52  tr52
+53  tr53
+54  tr54
+55  tr55
+56  tr56
