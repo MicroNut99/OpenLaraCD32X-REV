@@ -4,7 +4,7 @@ OpenLara CD32X v1.8 with **no Sega CD and no boot stack**: one 4 MB `.32x` start
 and a folder on the SD card. The levels, the pictures, the movies, the music and the saves come from the card while
 the game runs. Built on the findings of SDCard-DeepStorage (`medpro/`, `doom32xsd/`).
 
-**State: V4 (the PRO: the music streamed, stereo at 44,100 Hz, on DOOM32X_SDFX V18's sound core, kit 6) runs on the console - 25 Dec 2026, the owner's video: City of Vilcabamba from the card with its music, 10-16 frames a second, under the frame counter 15-18 (ms a second for the music) and 0 (samples held). Its saves kept over a power-off are not confirmed there yet. X V1 (the X series): the ares emulator only.**
+**State: V4 (the PRO: the music streamed, stereo at 44,100 Hz, on DOOM32X_SDFX V18's sound core, kit 6) runs on the console - 25 Dec 2026, the owner's video: City of Vilcabamba from the card with its music, 10-16 frames a second, under the frame counter 15-18 (ms a second for the music) and 0 (samples held). A save written to `OPENLARA.SAV` on the card is kept over a power-off (the owner: "saves are great!": the MCU's file write, FOPN read + write, FPTR, FWR, from a game). X V1 (the X series): the ares emulator only.**
 
 ```
 VERSION=V1 bash build_sd.sh             ->  sd_out/OpenLara32X_SDFX/      the Mega EverDrive PRO

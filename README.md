@@ -3,8 +3,8 @@
 > to a file on it, and the music is streamed from the card through a sound core in the cart's FPGA (stereo, 44,100 Hz,
 > 4-bit ADPCM). On the **X series** (X7): the same loading, the music from a disc in the Sega CD.
 > **State: V4 (PRO) runs on the console (25 Dec 2026, the owner's video: City of Vilcabamba played from the card with
-> its music, 10-16 frames a second, the music 15-18 ms a second of the game's time, no sample held); its saves kept
-> over a power-off are not confirmed there yet. X V1: the ares emulator only.** How it works, how to build it, what is on the card: [OpenLaraCD32X/SD.md](OpenLaraCD32X/SD.md).
+> its music, 10-16 frames a second, the music 15-18 ms a second of the game's time, no sample held; a save kept over a
+> power-off - the owner: "saves are great!"). X V1: the ares emulator only.** How it works, how to build it, what is on the card: [OpenLaraCD32X/SD.md](OpenLaraCD32X/SD.md).
 > This branch is OpenLara CD32X **v1.8** (the disc build, `OpenLaraCD32X/build.sh`; its notes:
 > [docs/README_v1.8.md](docs/README_v1.8.md), [docs/OPENLARA_CD32X_RELEASE.md](docs/OPENLARA_CD32X_RELEASE.md)) with the
 > SD builds beside it (`OpenLaraCD32X/build_sd.sh`). The engine patch: [engine/](engine/README.md). The text below is
