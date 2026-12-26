@@ -5,6 +5,8 @@
 > **State: V4 (PRO) runs on the console (25 Dec 2026, the owner's video: City of Vilcabamba played from the card with
 > its music, 10-16 frames a second, the music 15-18 ms a second of the game's time, no sample held; a save kept over a
 > power-off - the owner: "saves are great!"). X V1: the ares emulator only.** How it works, how to build it, what is on the card: [OpenLaraCD32X/SD.md](OpenLaraCD32X/SD.md).
+> **V5 (26 Dec 2026): the music at 8 bits a sample** (kit 7 of the sound core: 22 dB less noise than V4's 4 bits, twice
+> the data). In the ares emulator only; the core is not built with Quartus yet.
 > This branch is OpenLara CD32X **v1.8** (the disc build, `OpenLaraCD32X/build.sh`; its notes:
 > [docs/README_v1.8.md](docs/README_v1.8.md), [docs/OPENLARA_CD32X_RELEASE.md](docs/OPENLARA_CD32X_RELEASE.md)) with the
 > SD builds beside it (`OpenLaraCD32X/build_sd.sh`). The engine patch: [engine/](engine/README.md). The text below is

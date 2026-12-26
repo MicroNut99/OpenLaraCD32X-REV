@@ -124,6 +124,22 @@ static void ima_dec(int nib, int32_t *pred, int16_t *idx)
     if (*idx > 88) *idx = 88;
 }
 
+/* kit 7: one 8-bit code into a decoder (doomsfx.h SFX_MUSIC_8BIT) */
+static const int8_t a8_idx[8] = {-1, 0, 1, 3, 6, 9, 11, 12};
+static void a8_dec(int c, int32_t *pred, int16_t *idx)
+{
+    int m = c & 127;
+    int32_t val = m < 64 ? m : (8 + (m & 7)) << (((m - 64) >> 3) + 3);
+    uint32_t q = ((uint32_t)(2 * val + 1) * (uint32_t)ima_step[*idx]) >> 4;
+    if (q > 65535) q = 65535;
+    *pred = c & 128 ? *pred - (int32_t)q : *pred + (int32_t)q;
+    if (*pred > 32767) *pred = 32767;
+    if (*pred < -32768) *pred = -32768;
+    *idx = (int16_t)(*idx + a8_idx[m >> 4]);
+    if (*idx < 0) *idx = 0;
+    if (*idx > 88) *idx = 88;
+}
+
 /* the music's samples for this output sample (doomsfx.h): left and right (a mono file: the same) */
 static void music(sfx_t *s, const uint16_t *bank, uint32_t nwords, int32_t *ml, int32_t *mr)
 {
@@ -133,7 +149,7 @@ static void music(sfx_t *s, const uint16_t *bank, uint32_t nwords, int32_t *ml, 
         if (!s->mf_n) return;
         uint16_t w = s->mf[s->mf_r]; s->mf_r = (uint16_t)((s->mf_r + 1) % SFX_MFIFO); s->mf_n--;
         if (s->m_hc == 0) s->m_magic = w;
-        else if (s->m_hc == 1) { s->m_st = w & SFX_MUSIC_STEREO; s->m_hi = (w & SFX_MUSIC_44K) != 0; }
+        else if (s->m_hc == 1) { s->m_st = w & SFX_MUSIC_STEREO; s->m_hi = (w & SFX_MUSIC_44K) != 0; s->m_w8 = (w & SFX_MUSIC_8BIT) != 0; }
         else if (s->m_hc == 2) s->m_lenhi = w;
         else {
             s->m_len = (uint32_t)s->m_lenhi << 16 | w;
@@ -148,6 +164,7 @@ static void music(sfx_t *s, const uint16_t *bank, uint32_t nwords, int32_t *ml, 
         if (rd(bank, nwords, base) == SFX_MUSIC_MAGIC) {
             s->m_st = rd(bank, nwords, base + 1) & SFX_MUSIC_STEREO;
             s->m_hi = (rd(bank, nwords, base + 1) & SFX_MUSIC_44K) != 0;
+            s->m_w8 = (rd(bank, nwords, base + 1) & SFX_MUSIC_8BIT) != 0;
             s->m_len = (uint32_t)rd(bank, nwords, base + 2) << 16 | rd(bank, nwords, base + 3);
             s->m_on = s->m_len > 0;
         }
@@ -161,7 +178,9 @@ static void music(sfx_t *s, const uint16_t *bank, uint32_t nwords, int32_t *ml, 
         *mr = s->m_st ? s->m_predr : s->m_pred;
         return;
     }
-    if (s->m_stream && !(s->m_pos & (s->m_st ? 1 : 3))) {   /* a stream: the next word from the queue */
+    /* the samples (frames) a word: 4-bit - 2 stereo, 4 mono; 8-bit - 1 stereo, 2 mono */
+    uint32_t wmask = s->m_w8 ? (s->m_st ? 0 : 1) : (s->m_st ? 1 : 3);
+    if (s->m_stream && !(s->m_pos & wmask)) {               /* a stream: the next word from the queue */
         if (!s->mf_n) {                                     /* none there: the last sample held */
             if (s->m_held != 0xFFFF) s->m_held++;
             *ml = s->m_pred;
@@ -172,7 +191,16 @@ static void music(sfx_t *s, const uint16_t *bank, uint32_t nwords, int32_t *ml, 
     }
     s->m_phase = !s->m_hi;
     int32_t prev = s->m_pred, prevr = s->m_predr;
-    if (s->m_st) {
+    if (s->m_w8) {
+        if (s->m_st) {
+            uint16_t wd = s->m_stream ? s->m_cw : rd(bank, nwords, base + 4 + s->m_pos);
+            a8_dec(wd >> 8, &s->m_pred, &s->m_idx);
+            a8_dec(wd & 255, &s->m_predr, &s->m_idxr);
+        } else {
+            uint16_t wd = s->m_stream ? s->m_cw : rd(bank, nwords, base + 4 + (s->m_pos >> 1));
+            a8_dec((s->m_pos & 1) ? wd & 255 : wd >> 8, &s->m_pred, &s->m_idx);
+        }
+    } else if (s->m_st) {
         uint16_t wd = s->m_stream ? s->m_cw : rd(bank, nwords, base + 4 + (s->m_pos >> 1));
         int sh = (s->m_pos & 1) ? 0 : 8;
         ima_dec((wd >> (sh + 4)) & 15, &s->m_pred, &s->m_idx);
@@ -224,7 +252,8 @@ void sfx_tick(sfx_t *s, const uint16_t *bank, uint32_t nwords, int16_t *l, int16
     }
     {
         int32_t ml, mr;
-        if (s->m_sact && !s->ring_busy && s->mf_n < SFX_MFIFO) {       /* the stream: a word of the ring into the queue */
+        /* the stream: the ring's words into the queue, SFX_PF_MAX a sample at most */
+        for (int k = 0; k < SFX_PF_MAX && s->m_sact && !s->ring_busy && s->mf_n < SFX_MFIFO; k++) {
             s->mf[s->mf_w] = s->ring ? s->ring[s->m_rp] : 0;
             s->mf_w = (uint16_t)((s->mf_w + 1) % SFX_MFIFO); s->mf_n++;
             s->m_rp = (s->m_rp + 1) & (SFX_RING_WORDS - 1);

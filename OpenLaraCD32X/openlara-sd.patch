@@ -1,6 +1,6 @@
 diff --git a/src/fixed/draw.h b/src/fixed/draw.h
---- a/src/fixed/draw.h	2026-12-25 01:05:37.254248442 -0800
-+++ b/src/fixed/draw.h	2026-12-25 01:05:37.255925319 -0800
+--- a/src/fixed/draw.h	2026-12-26 13:13:34.425227751 -0800
++++ b/src/fixed/draw.h	2026-12-26 13:13:34.427884568 -0800
 @@ -918,6 +918,19 @@
      char buf[32];
      int2str(fps, buf);
@@ -22,8 +22,8 @@ diff --git a/src/fixed/draw.h b/src/fixed/draw.h
  
  #ifdef PROFILING
 diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
---- a/src/platform/32x/Makefile	2026-12-25 01:05:37.225213262 -0800
-+++ b/src/platform/32x/Makefile	2026-12-25 01:05:37.226904102 -0800
+--- a/src/platform/32x/Makefile	2026-12-26 13:13:33.906975575 -0800
++++ b/src/platform/32x/Makefile	2026-12-26 13:13:33.912426383 -0800
 @@ -71,10 +71,22 @@
  # too (asm/data.s leaves the levels out of the ROM in the CD32X build)
  CPPDEFS += -DCD32X
@@ -58,8 +58,8 @@ diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
  $(BUILD)/%.o: %.s
  	$(SHAS) $(SHASFLAGS) $(INCPATH) -o $@ $<
 diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
---- a/src/platform/32x/crt0.s	2026-12-25 01:05:37.228797825 -0800
-+++ b/src/platform/32x/crt0.s	2026-12-25 01:05:37.230309619 -0800
+--- a/src/platform/32x/crt0.s	2026-12-26 13:13:34.198975593 -0800
++++ b/src/platform/32x/crt0.s	2026-12-26 13:13:34.206136123 -0800
 @@ -605,12 +605,33 @@
  
          ! handle CMD IRQ (remove nops if more than 8 cycles)
@@ -140,8 +140,8 @@ diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
          .long   0xfffffe10
  
 diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
---- a/src/platform/32x/fmv.inc	2026-12-25 01:05:37.230639587 -0800
-+++ b/src/platform/32x/fmv.inc	2026-12-25 01:05:37.233092987 -0800
+--- a/src/platform/32x/fmv.inc	2026-12-26 13:13:34.208347282 -0800
++++ b/src/platform/32x/fmv.inc	2026-12-26 13:13:34.210247009 -0800
 @@ -81,6 +81,11 @@
  static uint16* gFmvSndBlock[FMV_SND_BLOCKS];    /* set by the master before the sound starts */
  static int32 gFmvSndBlocks = 2;
@@ -238,8 +238,8 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
      }
  
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
---- a/src/platform/32x/main.cpp	2026-12-25 01:05:37.234919831 -0800
-+++ b/src/platform/32x/main.cpp	2026-12-25 01:05:37.236448577 -0800
+--- a/src/platform/32x/main.cpp	2026-12-26 13:13:34.358975602 -0800
++++ b/src/platform/32x/main.cpp	2026-12-26 13:13:34.363173296 -0800
 @@ -27,8 +27,25 @@
      for (volatile int32 k = 0; k < 64; k++) {}
  }
@@ -470,8 +470,8 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  #ifdef CD32X
      /* on the console the Genesis layer (the loader's text) shows through the 32X picture */
 diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
---- a/src/platform/32x/sfx.inc	2026-12-25 01:05:37.238127007 -0800
-+++ b/src/platform/32x/sfx.inc	2026-12-25 01:05:37.239555030 -0800
+--- a/src/platform/32x/sfx.inc	2026-12-26 13:13:34.365635594 -0800
++++ b/src/platform/32x/sfx.inc	2026-12-26 13:13:34.367883280 -0800
 @@ -61,6 +61,10 @@
  static int32 gSfxRun = 0;                       /* slave: DMA running */
  static int32 gSfxPlaying;                       /* the block the DMA plays */
@@ -495,8 +495,8 @@ diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
      for (int32 i = 0; i < SFX_CHANNELS; i++)
          gSfxChan[i].p = NULL;
 diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
---- a/src/platform/32x/sound.cpp	2026-12-25 01:05:37.241196178 -0800
-+++ b/src/platform/32x/sound.cpp	2026-12-25 01:05:37.242684293 -0800
+--- a/src/platform/32x/sound.cpp	2026-12-26 13:13:34.371210005 -0800
++++ b/src/platform/32x/sound.cpp	2026-12-26 13:13:34.372965025 -0800
 @@ -16,10 +16,113 @@
  #define SND_CMD_STOP        54
  #define SND_TRACK_FIRST     2
@@ -556,8 +556,8 @@ diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
 +            gSndHeld = fxHeld();
 +        }
 +    }
-+    /* two pieces a call while less than 128 KB is ahead (a track started in play has 64 KB), then one */
-+    for (int32 k = 0; k < (ahead < 0x20000 ? 2 : 1); k++)
++    /* two pieces a call while less than 256 KB is ahead (a track started in play has 64 KB), then one */
++    for (int32 k = 0; k < (ahead < 0x40000 ? 2 : 1); k++)       /* (V5: an 8-bit stereo track is 88 KB a second - 256 KB) */
 +    {
 +        if (ahead > 0x80000 - 0x8000)
 +            return;
@@ -667,8 +667,8 @@ diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
      return false;
  }
 diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
---- a/src/platform/32x/src-md/Makefile	2026-12-25 01:05:37.244485125 -0800
-+++ b/src/platform/32x/src-md/Makefile	2026-12-25 01:05:37.246097502 -0800
+--- a/src/platform/32x/src-md/Makefile	2026-12-26 13:13:34.414795545 -0800
++++ b/src/platform/32x/src-md/Makefile	2026-12-26 13:13:34.416839605 -0800
 @@ -27,6 +27,17 @@
  TARGET = m68k
  LIBS = $(LIBPATH) -lc -lgcc -lnosys
@@ -688,8 +688,8 @@ diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
  all: $(TARGET).bin
  
 diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
---- a/src/platform/32x/src-md/crt0.s	2026-12-25 01:05:37.246639588 -0800
-+++ b/src/platform/32x/src-md/crt0.s	2026-12-25 01:05:37.249301545 -0800
+--- a/src/platform/32x/src-md/crt0.s	2026-12-26 13:13:34.418349058 -0800
++++ b/src/platform/32x/src-md/crt0.s	2026-12-26 13:13:34.418975606 -0800
 @@ -103,6 +103,10 @@
          move.w  #0x9100,(a0) /* reg 17 - window hpos */
          move.w  #0x92FF,(a0) /* reg 18 - window vpos */
@@ -761,8 +761,8 @@ diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
 +
          .align  4
 diff --git a/src/platform/32x/src-md/main.c b/src/platform/32x/src-md/main.c
---- a/src/platform/32x/src-md/main.c	2026-12-25 01:05:37.250749196 -0800
-+++ b/src/platform/32x/src-md/main.c	2026-12-25 01:05:37.251982881 -0800
+--- a/src/platform/32x/src-md/main.c	2026-12-26 13:13:34.421837532 -0800
++++ b/src/platform/32x/src-md/main.c	2026-12-26 13:13:34.423525705 -0800
 @@ -118,7 +118,11 @@
  
  int main(void)

@@ -12,7 +12,7 @@
 #define FX_PIECE_CMD    47
 static inline void fxB(int32 b)         { (void)FX_CART(0x3FFC00 + 2 * b); }
 /* kit 6 on: the stream, 44,100 Hz files */
-static inline bool fxThere()            { return FX_CART(0x3FFE00) == 0x5346 && FX_CART(0x3FFE02) >= 6 && FX_CART(0x3FFE02) < 16; }
+static inline bool fxThere()            { return FX_CART(0x3FFE00) == 0x5346 && FX_CART(0x3FFE02) >= 7 && FX_CART(0x3FFE02) < 16; }    /* (V5: kit 7, 8-bit music files) */
 static inline void fxMusicOff()         { fxB(0xE0); }
 static inline void fxMusicOn(int32 vol, bool loop) { fxB(0xD0); fxB(vol & 127); fxB(loop ? 5 : 4); }
 static inline uint16 fxRing()           { return FX_CART(0x3FFE10); }

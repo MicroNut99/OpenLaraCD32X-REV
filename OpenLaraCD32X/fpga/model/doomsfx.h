@@ -14,9 +14,10 @@ extern "C" {
    SFX_CMD (build.sh checks). */
 #define SFX_CMD      0x3FFC00
 #define SFX_STATUS   0x3FFE00
-#define SFX_KIT      0x0006      /* kit 3: the music voice; kit 4: stereo files, and from the bank's place; kit 5: a
+#define SFX_KIT      0x0007      /* kit 3: the music voice; kit 4: stereo files, and from the bank's place; kit 5: a
                                     track of any length, streamed through the cart's 512 KB SRAM chip; kit 6: a file
-                                    at 44,100 Hz (the header's word 1 bit 1), status word 9 */
+                                    at 44,100 Hz (the header's word 1 bit 1), status word 9; kit 7: 8-bit codes
+                                    (word 1 bit 2), a queue of 256 words filled 4 words a sample */
 /* status words */
 enum { SFXS_MAGIC = 0, SFXS_KIT, SFXS_ACTIVE, SFXS_CMDS, SFXS_BAD, SFXS_TICKS, SFXS_LASTOP, SFXS_COUNT, SFXS_RING, SFXS_HELD, SFXS_N };
 /* SFXS_HELD (word 9, kit 6): the samples the stream held because its queue was empty, since the track began (to 65535) */
@@ -61,6 +62,14 @@ enum { SFXS_MAGIC = 0, SFXS_KIT, SFXS_ACTIVE, SFXS_CMDS, SFXS_BAD, SFXS_TICKS, S
 #define SFX_MUSIC_MAGIC 0x4D55
 #define SFX_MUSIC_STEREO 0x0001   /* word 1 */
 #define SFX_MUSIC_44K    0x0002   /* word 1 (kit 6): 44,100 Hz - a sample (frame) every output sample, none made between */
+#define SFX_MUSIC_8BIT   0x0004   /* word 1 (kit 7): 8 bits a sample in place of IMA's 4 (the owner, 26 Dec 2026: "8-bit Go").
+   A stereo frame is a word: the left sample's byte high, the right one's low; a mono file has two samples a word, the
+   first high.  A byte c: bit 7 the sign, m = c & 127 the size -
+       val  = m < 64 ? m : (8 + (m & 7)) << (((m - 64) >> 3) + 3)        (0-63, then 64 ... 15360, 8 steps an octave)
+       q    = ((2 val + 1) x step[index]) >> 4, 65535 at most             (step: IMA's table)
+       pred = pred -/+ q, held in 16 bits;  index += {-1, 0, 1, 3, 6, 9, 11, 12}[m >> 4], held in 0-88
+   each side its own decoder from predictor 0, index 0 (and again at a loop).  On four music tracks the error is 19-22 dB
+   under IMA's (46-48 dB under the music where IMA has 28, 55-57 where IMA has 34). */
 #define SFX_MUSF_LOOP   0x01     /* MUSIC's flags */
 #define SFX_MUSF_LOW    0x02
 #define SFX_MUSF_STREAM 0x04
@@ -73,8 +82,12 @@ enum { SFXS_MAGIC = 0, SFXS_KIT, SFXS_ACTIVE, SFXS_CMDS, SFXS_BAD, SFXS_TICKS, S
    game feeds the file's samples (from byte 8, the words they fill) again.  SFXS_RING tells the game where the core
    is: it may write up to just behind that. */
 #define SFX_RING_WORDS 0x40000
-#define SFX_MFIFO      128      /* (in logic: the first build, with 512 words meant for block RAM, did not fit - the
-                                   owner's Quartus, 24 Dec 2026: 15,474 of 15,408 LEs, the memory bits unchanged) */
+#define SFX_PF_MAX     4        /* kit 7: the ring's words into the queue, a sample at most (kit 5, 6: 1) - an 8-bit stereo
+                                   44,100 Hz track takes a word a sample */
+#define SFX_MFIFO      256      /* (in logic: the first build, with 512 words meant for block RAM, did not fit - the
+                                   owner's Quartus, 24 Dec 2026: 15,474 of 15,408 LEs, the memory bits unchanged.
+                                   Kit 5, 6: 128 words; kit 7: 256 - 5.8 ms of an 8-bit stereo 44,100 Hz track, as 128
+                                   were of a 4-bit one) */
 
 typedef struct {
     uint8_t  on, look;           /* look: the bank entry still to read (PLAY) */
@@ -97,6 +110,7 @@ typedef struct {
     int32_t  m_pred, m_prev;
     uint8_t  m_st, m_low;        /* kit 4: a stereo file; at the chip's start */
     uint8_t  m_hi;               /* kit 6: the file is 44,100 Hz */
+    uint8_t  m_w8;               /* kit 7: 8-bit codes */
     uint16_t m_held;             /* kit 6: SFXS_HELD */
     uint8_t  m_stream, m_sact, m_hc;     /* kit 5: a stream; it runs (header or samples); header words taken */
     uint16_t m_magic, m_lenhi, m_cw;

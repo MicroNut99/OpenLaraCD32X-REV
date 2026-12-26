@@ -30,8 +30,9 @@ module doomsfx_core(
     output reg signed [15:0] snd_l,
     output reg signed [15:0] snd_r
 );
-    localparam [15:0] KIT = 16'h0006;     // kit 3: the music voice; kit 4: stereo files, and from the chip's start; kit 5: the stream;
-                                          // kit 6: a 44,100 Hz file (a frame every sample), status word 9
+    localparam [15:0] KIT = 16'h0007;     // kit 3: the music voice; kit 4: stereo files, and from the chip's start; kit 5: the stream;
+                                          // kit 6: a 44,100 Hz file (a frame every sample), status word 9;
+                                          // kit 7: 8-bit codes (word 1 bit 2), the queue 256 words, 4 a sample
     localparam NV = 6;
 
 //************************************************************************************* the console's reads
@@ -157,20 +158,65 @@ module doomsfx_core(
     reg [15:0] m_cw, m_magic, m_lenhi;
     reg [17:0] m_rp;
     reg [15:0] m_held;
-    (* ramstyle = "logic" *) reg [15:0] mfifo [0:127];     // (registers: the chip's block RAM is the reverb line's and krikzz's)
-    reg [6:0]  mf_r, mf_w;
-    reg [7:0]  mf_n;
-    reg [15:0] mf_q, mf_d;
-    reg        mf_we;
+    // (registers: the chip's block RAM is the reverb line's and krikzz's.  Kit 7: 256 words as two halves of 128, each
+    // read into a register and the half chosen a clock later - mf_q is the word at mf_r two clocks after mf_r or the
+    // word changed; the sequencer reads it later than that)
+    (* ramstyle = "logic" *) reg [15:0] mfifo_a [0:127];
+    (* ramstyle = "logic" *) reg [15:0] mfifo_b [0:127];
+    reg [7:0]  mf_r, mf_w;
+    reg [8:0]  mf_n;
+    reg [15:0] mf_q, mf_qa, mf_qb, mf_d;
+    reg        mf_we, mf_sel;
     always @(posedge clk) begin
-        if (mf_we) mfifo[mf_w] <= mf_d;
-        mf_q <= mfifo[mf_r];
+        if (mf_we & !mf_w[7]) mfifo_a[mf_w[6:0]] <= mf_d;
+        if (mf_we &  mf_w[7]) mfifo_b[mf_w[6:0]] <= mf_d;
+        mf_qa <= mfifo_a[mf_r[6:0]];
+        mf_qb <= mfifo_b[mf_r[6:0]];
+        mf_sel <= mf_r[7];
+        mf_q <= mf_sel ? mf_qb : mf_qa;
     end
+    reg [2:0]  pfc;                     // kit 7: the ring's words fetched in this sample (4 at most)
+    // kit 7: 8-bit codes (doomsfx.h SFX_MUSIC_8BIT)
+    reg        m_w8;
+    reg [7:0]  m_c8, m_c8r;
+    reg [14:0] m_mul, m_mulr;           // 2 val + 1
+    reg [29:0] e8p, e8pr;
+    function [14:0] a8_mul(input [6:0] m);
+        reg [13:0] val;
+        begin
+            if (!m[6]) val = {8'd0, m[5:0]};
+            else val = {10'd0, 1'b1, m[2:0]} << ({1'b0, m[5:3]} + 4'd3);
+            a8_mul = {val, 1'b1};
+        end
+    endfunction
+    // {the new index, the new predictor}
+    function [23:0] a8_apply(input sgn, input [2:0] bk, input [29:0] prod, input signed [16:0] pred, input [6:0] idx);
+        reg [25:0] qq;
+        reg signed [19:0] dlt, np;
+        reg signed [8:0] ni;
+        begin
+            qq = prod[29:4];
+            if (qq > 26'd65535) qq = 26'd65535;
+            dlt = $signed({4'd0, qq[15:0]});
+            np = sgn ? $signed({{3{pred[16]}}, pred}) - dlt : $signed({{3{pred[16]}}, pred}) + dlt;
+            if (np > 32767) np = 32767;
+            if (np < -32768) np = -32768;
+            case (bk)
+            3'd0: ni = $signed({2'b0, idx}) - 1; 3'd1: ni = $signed({2'b0, idx});
+            3'd2: ni = $signed({2'b0, idx}) + 1; 3'd3: ni = $signed({2'b0, idx}) + 3;
+            3'd4: ni = $signed({2'b0, idx}) + 6; 3'd5: ni = $signed({2'b0, idx}) + 9;
+            3'd6: ni = $signed({2'b0, idx}) + 11; default: ni = $signed({2'b0, idx}) + 12;
+            endcase
+            if (ni < 0) ni = 0;
+            if (ni > 88) ni = 88;
+            a8_apply = {ni[6:0], np[16:0]};
+        end
+    endfunction
     reg [1:0]  bsy;                     // s_busy into this clock
     always @(posedge clk) bsy <= {bsy[0], s_busy};
     reg        pbad;
     reg [2:0]  pcnt;
-    wire       m_needw = m_st ? !m_pos[0] : m_pos[1:0] == 2'd0;
+    wire       m_needw = m_w8 ? (m_st | !m_pos[0]) : (m_st ? !m_pos[0] : m_pos[1:0] == 2'd0);
     // one IMA nibble: {the new index, the new predictor}
     function [23:0] ima_dec(input [3:0] nib, input [14:0] stp, input signed [16:0] pred, input [6:0] idx);
         reg signed [17:0] dlt, np;
@@ -234,7 +280,8 @@ module doomsfx_core(
                S_M4 = 9, S_M5 = 10, S_M6 = 11, S_M7 = 12, S_M8 = 13, S_NEXT = 14, S_TL = 15, S_TR = 16,
                S_TR2 = 17, S_O1 = 18, S_O2 = 19, S_O3 = 20, S_RD = 21, S_VA = 22, S_LA = 23, S_ROOM = 24, S_PA = 25,
                S_MU = 26, S_MH = 27, S_MD = 28, S_MD2 = 29, S_MV = 30, S_MV2 = 31, S_ME = 32, S_ME2 = 33, S_MV3 = 34,
-               S_PF = 35, S_PF2 = 36, S_PF3 = 37, S_SQ = 38, S_SH = 39, S_SH2 = 40;
+               S_PF = 35, S_PF2 = 36, S_PF3 = 37, S_SQ = 38, S_SH = 39, S_SH2 = 40,
+               S_E8A = 41, S_E8B = 42, S_E8C = 43, S_E8D = 44, S_PFW = 45;
     reg [5:0]  st, ret;
     reg [2:0]  vi;
     reg [2:0]  lk;
@@ -277,7 +324,7 @@ module doomsfx_core(
     if (rst) begin
         st <= S_IDLE; r_oe <= 0; l_we <= 0; pend_tick <= 0; v_on <= 0; v_look <= 0; room <= 0; mix <= 0; w <= 0;
         dl1 <= 14'd2048; dl2 <= 14'd1536;
-        m_on <= 0; m_start <= 0; m_vol <= 0; m_loop <= 0; m_phase <= 0; m_st <= 0; m_low <= 0; m_hi <= 0;
+        m_on <= 0; m_start <= 0; m_vol <= 0; m_loop <= 0; m_phase <= 0; m_st <= 0; m_low <= 0; m_hi <= 0; m_w8 <= 0; pfc <= 0;
         m_stream <= 0; m_sact <= 0; m_hc <= 0; mf_r <= 0; mf_w <= 0; mf_n <= 0; m_rp <= 0; mf_we <= 0; s_oe <= 0; m_held <= 0;
         n_cmds <= 0; n_ticks <= 0; count <= 0; lastop <= 0; snd_l <= 0; snd_r <= 0; n_bad_inc <= 0;
     end else begin
@@ -288,7 +335,7 @@ module doomsfx_core(
             if (f_n != 0 && !pend_tick) begin cw <= fifo[f_rd]; st <= S_CMD; end
             else if (pend_tick) begin
                 pend_tick <= tick; n_ticks <= n_ticks + 1'd1;
-                accl <= 0; accr <= 0; send <= 0; vi <= 0; st <= S_PF;
+                accl <= 0; accr <= 0; send <= 0; vi <= 0; pfc <= 0; st <= S_PF;
             end
         S_CMD: begin                    // a command (doomsfx.c run)
             n_cmds <= n_cmds + 1'd1; lastop <= cw[62:55]; st <= S_IDLE;
@@ -324,21 +371,22 @@ module doomsfx_core(
         // ---- the music (doomsfx.c music()), first in the sample: its output into accl / accr
         // ---- the stream's queue: a word of the ring a sample, not while the MCU has the chip
         S_PF:
-            if (m_sact && !bsy[1] && mf_n != 8'd128) begin
+            if (m_sact && !bsy[1] && mf_n != 9'd256 && pfc != 3'd4) begin
                 s_addr <= m_rp; s_oe <= 1'b1; pcnt <= 0; pbad <= 0; st <= S_PF2;
-            end else st <= S_MU;
+            end else st <= S_PFW;
+        S_PFW: st <= S_MU;              // (the queue's read register after the last word written)
         S_PF2: begin
             pcnt <= pcnt + 1'd1;
             if (bsy[1]) pbad <= 1'b1;
             if (pcnt == 3'd6) begin
                 s_oe <= 1'b0;
                 if (!pbad && !bsy[1]) begin mf_d <= sram_do; mf_we <= 1'b1; st <= S_PF3; end
-                else st <= S_MU;        // (the MCU took the chip meanwhile: this word again at the next sample)
+                else st <= S_PFW;       // (the MCU took the chip meanwhile: this word again at the next sample)
             end
         end
         S_PF3: begin
             mf_we <= 1'b0; mf_w <= mf_w + 1'd1; mf_n <= mf_n + 1'd1; m_rp <= m_rp + 1'd1;
-            st <= S_MU;
+            pfc <= pfc + 1'd1; st <= S_PF;
         end
         S_SH:                           // the stream's header: a word of the queue a sample
             if (mf_n == 0) begin m_out <= 0; m_outr <= 0; st <= S_MV; end
@@ -347,7 +395,7 @@ module doomsfx_core(
             mf_r <= mf_r + 1'd1; mf_n <= mf_n - 1'd1; m_hc <= m_hc + 1'd1;
             case (m_hc)
             3'd0: m_magic <= mf_q;
-            3'd1: begin m_st <= mf_q[0]; m_hi <= mf_q[1]; end
+            3'd1: begin m_st <= mf_q[0]; m_hi <= mf_q[1]; m_w8 <= mf_q[2]; end
             3'd2: m_lenhi <= mf_q;
             default: begin
                 m_len <= {m_lenhi, mf_q};
@@ -372,11 +420,11 @@ module doomsfx_core(
                                           if (m_held != 16'hFFFF) m_held <= m_held + 1'd1; end   // held
                 else st <= S_SQ;
             end
-            else begin m_phase <= !m_hi; psram(m_base + 32'd4 + (m_st ? (m_pos >> 1) : (m_pos >> 2)), S_MD); end
+            else begin m_phase <= !m_hi; psram(m_base + 32'd4 + (m_w8 ? (m_st ? m_pos : (m_pos >> 1)) : (m_st ? (m_pos >> 1) : (m_pos >> 2))), S_MD); end
         S_MH: begin                     // the header: magic, word 1 (bit 0: stereo), the count's high and low words
             case (lk)
             3'd0: begin magic <= rq; lk <= 1; psram(m_base + 32'd1, S_MH); end
-            3'd1: begin m_st <= rq[0]; m_hi <= rq[1]; lk <= 2; psram(m_base + 32'd2, S_MH); end
+            3'd1: begin m_st <= rq[0]; m_hi <= rq[1]; m_w8 <= rq[2]; lk <= 2; psram(m_base + 32'd2, S_MH); end
             3'd2: begin tmp[31:16] <= rq; lk <= 3; psram(m_base + 32'd3, S_MH); end
             default: begin
                 m_start <= 0;
@@ -395,9 +443,32 @@ module doomsfx_core(
                 case (m_pos[1:0])
                 2'd0: m_nib <= rq[15:12]; 2'd1: m_nib <= rq[11:8]; 2'd2: m_nib <= rq[7:4]; default: m_nib <= rq[3:0];
                 endcase
+            m_c8  <= (m_st | !m_pos[0]) ? rq[15:8] : rq[7:0];
+            m_c8r <= rq[7:0];
             m_stp <= ima_step(m_idx);
             m_stpr <= ima_step(m_idxr);
-            st <= S_ME;
+            st <= m_w8 ? S_E8A : S_ME;
+        end
+        // ---- kit 7: an 8-bit code a side (doomsfx.c a8_dec): the size's value, x the step, into the predictor
+        S_E8A: begin m_mul <= a8_mul(m_c8[6:0]); m_mulr <= a8_mul(m_c8r[6:0]); st <= S_E8B; end
+        S_E8B: begin e8p <= m_mul * m_stp; e8pr <= m_mulr * m_stpr; st <= S_E8C; end
+        S_E8C: begin : a8l
+            reg [23:0] dq;
+            dq = a8_apply(m_c8[7], m_c8[6:4], e8p, m_pred, m_idx);
+            m_prev2 <= m_pred;
+            m_pred <= dq[16:0];
+            m_idx <= dq[23:17];
+            m_prev2r <= m_predr;
+            if (m_st) st <= S_E8D;
+            else begin m_pos <= m_pos + 1; st <= S_MD2; end
+        end
+        S_E8D: begin : a8r
+            reg [23:0] dq;
+            dq = a8_apply(m_c8r[7], m_c8r[6:4], e8pr, m_predr, m_idxr);
+            m_predr <= dq[16:0];
+            m_idxr <= dq[23:17];
+            m_pos <= m_pos + 1;
+            st <= S_MD2;
         end
         S_ME: begin : mdec              // the (left) nibble decoded
             reg [23:0] dq;

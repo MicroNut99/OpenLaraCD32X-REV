@@ -20,7 +20,7 @@ VERSION="${VERSION:-V1}"
 ENGINE="$HERE/OpenLara-src/src/platform/32x"
 SDCART="${SDCART:-PRO}"; case "$SDCART" in PRO|X) ;; *) echo "*** SDCART must be PRO or X"; exit 1;; esac; unset CART
 if [ "$SDCART" = X ]; then OUT="${OUT:-$HERE/sd_out_x}/OpenLara32X_SDFX"; SDV=X; ROMX="--x"; RNAME="OpenLara32X_SDFX_X_${VERSION}"; else OUT="${OUT:-$HERE/sd_out}/OpenLara32X_SDFX"; SDV=1; ROMX=""; RNAME="OpenLara32X_SDFX_${VERSION}"; fi
-RBF="${RBF:-$HERE/fpga/doomsfx6/quartus/mega-pro.rbf}"   # (V4: kit 6, DOOM32X_SDFX V18's core)
+RBF="${RBF:-$HERE/fpga/doomsfx7/quartus/mega-pro.rbf}"   # (V5: kit 7, DOOM32X_SDFX V20's core)
 grep -q "EDSAVE-4" "$ENGINE/main.cpp" || { echo "*** the engine has no EDSAVE patch (run CART=ED EDCD=1 EDCD_SAVE=1 bash build.sh once)"; exit 1; }
 if ! grep -q "SD-1" "$ENGINE/main.cpp"; then
   echo "==> applying openlara-sd.patch to OpenLara-src (SD-1: everything in it is behind SD=1; the CD build is as before)"
@@ -69,7 +69,7 @@ rm -rf "$T"
 echo "==> movies";   for f in "$HERE"/fmv/*.ROQ; do [ -f "$f" ] && cp "$f" "$OUT/"; done; echo "    $(ls "$OUT"/*.ROQ 2>/dev/null | wc -l) movies"
 if [ "$SDCART" = X ]; then echo "==> music: CD audio (the OpenLara CD32X disc in the Sega CD)"; else
 echo "==> music";    rm -f "$OUT"/MUS[0-9][0-9].BIN; python3 "$HERE/tools/ol_sd_music.py" "$HERE/music_map.txt" "$HERE/soundtrack_wav" "$OUT" | tail -${MUSLINES:-70}
-if [ -f "$RBF" ]; then cp "$RBF" "$OUT/mega-pro.rbf"; else echo "==> NO mega-pro.rbf yet ($RBF): build it with Quartus (fpga/doomsfx6/quartus/build_doomsfx.bat) and put it in the folder"; fi; fi
+if [ -f "$RBF" ]; then cp "$RBF" "$OUT/mega-pro.rbf"; else echo "==> NO mega-pro.rbf yet ($RBF): build it with Quartus (fpga/doomsfx7/quartus/build_doomsfx.bat) and put it in the folder"; fi; fi
 if [ ! -f "$OUT/OPENLARA.SAV" ]; then python3 "$HERE/tools/ol_sd_rom.py" --sav "$OUT/OPENLARA.SAV"; echo "==> OPENLARA.SAV: new, empty"; else echo "==> OPENLARA.SAV: kept"; fi
 rm -f "$OUT"/*.cue
 echo "==> done: $OUT  ($(du -sh "$OUT" | cut -f1)).  Copy the folder to the SD card's root, start $RNAME.32x"

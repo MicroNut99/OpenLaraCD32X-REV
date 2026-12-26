@@ -44,18 +44,26 @@ def main():
         for y in sides:
             y = np.clip(np.round(y), -32768, 32767).astype('<i2')
             frames = len(y)
+            if not FOUR:                            # kit 7: 8 bits a sample (fpga/doomsfx7/model/doomsfx.h)
+                nibs.append(np.frombuffer(subprocess.run([enc, '8'], input=y.tobytes(), stdout=subprocess.PIPE, check=True).stdout, np.uint8)[:frames])
+                continue
             b = np.frombuffer(subprocess.run([enc], input=y.tobytes(), stdout=subprocess.PIPE, check=True).stdout, np.uint8)
             nibs.append(np.stack([b >> 4, b & 15], axis=1).reshape(-1)[:frames])
-        if len(sides) == 2:
+        if not FOUR:                                # left, right, left ... (a mono file: its bytes), to a whole word
+            body = (np.stack(nibs, axis=1).reshape(-1) if len(sides) == 2 else nibs[0]).astype(np.uint8).tobytes()
+            body += bytes(len(body) & 1)
+        elif len(sides) == 2:
             body = ((nibs[0] << 4) | nibs[1]).astype(np.uint8).tobytes()
         else:
             m = np.concatenate([nibs[0], np.zeros(len(nibs[0]) & 1, np.uint8)])
             body = ((m[0::2] << 4) | m[1::2]).astype(np.uint8).tobytes()
-        data = struct.pack('>HHI', 0x4D55, (1 if len(sides) == 2 else 0) | (2 if rate == 44100 else 0), frames) + body
+        data = struct.pack('>HHI', 0x4D55, (1 if len(sides) == 2 else 0) | (2 if rate == 44100 else 0) | (0 if FOUR else 4), frames) + body
         data += bytes(-len(data) % 4096)
         open(os.path.join(out, 'MUS%02d.BIN' % t), 'wb').write(data)
         made += 1
-        print('    MUS%02d.BIN  %6.1f s  %7d bytes  %s  %d Hz%s' % (t, frames / rate, len(data), 'stereo' if len(sides) == 2 else 'mono', rate, cut))
+        print('    MUS%02d.BIN  %6.1f s  %7d bytes  %s  %d Hz%s' % (t, frames / rate, len(data), 'stereo' if len(sides) == 2 else 'mono', rate, ', 4-bit' if FOUR else ', 8-bit'))
     print('    %d tracks' % made)
 
+FOUR = '--4bit' in sys.argv            # V4's files (IMA, 4 bits a sample: kit 6)
+sys.argv = [a for a in sys.argv if a != '--4bit']
 main()

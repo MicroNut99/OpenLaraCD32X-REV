@@ -553,7 +553,9 @@ static void c_music(void)
     }
     {   /* a word: two stereo frames, or four mono samples */
         uint32_t len = (uint32_t)h[4] << 24 | (uint32_t)h[5] << 16 | (uint32_t)h[6] << 8 | h[7];
-        uint32_t words = (h[3] & 1) ? (len + 1) >> 1 : (len + 3) >> 2;
+        /* V5, kit 7: 8-bit codes (word 1 bit 2) - a word is a stereo frame, or two mono samples */
+        uint32_t words = (h[3] & 4) ? ((h[3] & 1) ? len : (len + 1) >> 1)
+                                    : ((h[3] & 1) ? (len + 1) >> 1 : (len + 3) >> 2);
         if (!words) { COMM12 = 0x8600; return; }
         ms_end = 8 + (words << 1);
     }

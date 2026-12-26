@@ -57,6 +57,7 @@ int main(int argc, char **argv)
     // busy for 330 samples a piece), MUSIC's flags bit 2; the file's samples again at each loop
     std::vector<uint16_t> sfile; bool stream = false;
     const bool more = getenv("MUSMORE") != nullptr;
+    const int busy_n = getenv("BUSY") ? atoi(getenv("BUSY")) : 330;   // the samples the MCU has the chip, a piece (80: 1.8 ms)
     const bool starve = getenv("STARVE") != nullptr;      // more music commands
     if (argc > 5) {
         FILE *mf = fopen(argv[5], "rb");
@@ -80,7 +81,7 @@ int main(int argc, char **argv)
     static sfx_t m; m.ring = ring.data(); sfx_reset(&m);
     // the feeder: fed = ring words written since the last MUSIC; the file's data words, round and round
     long fed = 0, fpos = 0, busy_left = 0, feeds = 0; uint32_t datw = 0; bool feeding = false;
-    if (stream) { uint32_t len = (uint32_t)sfile[2] << 16 | sfile[3]; uint32_t per = (sfile[1] & 1) ? 2 : 4; datw = (len + per - 1) / per; }
+    if (stream) { uint32_t len = (uint32_t)sfile[2] << 16 | sfile[3]; uint32_t per = (sfile[1] & 1) ? 2 : 4; if (sfile[1] & 4) per >>= 1; datw = (len + per - 1) / per; }
     t->rst = 1; t->tick = 0; t->ce_lo_n = 1; t->oe_n = 1; t->addr = 0;
     for (int i = 0; i < 10; i++) clk1();
     t->rst = 0;
@@ -104,7 +105,7 @@ int main(int argc, char **argv)
                         else w = sfile[4 + ((fpos - 4) % datw)];
                         ring[(fed + i) & 0x3FFFF] = w; fpos++;
                     }
-                    fed += 0x1000; busy_left = 330; feeds++;
+                    fed += 0x1000; busy_left = busy_n; feeds++;
                 }
             }
             t->s_busy = busy_left > 0; m.ring_busy = busy_left > 0;
@@ -155,7 +156,7 @@ int main(int argc, char **argv)
         }
         if (wav) { int16_t s2[2] = {ml, mr}; fwrite(s2, 2, 2, wav); }
     }
-    if (stream) printf("%ld pieces fed; ", feeds);
+    if (stream) printf("%ld pieces fed, %u samples held; ", feeds, sfx_status(&m, SFXS_HELD));
     for (int k = 0; k < SFXS_N; k++) {
         uint16_t c = status(k), mm = sfx_status(&m, k);
         if (k != SFXS_TICKS && c != mm) { printf("status %d: core %04x model %04x\n", k, c, mm); bad++; }
