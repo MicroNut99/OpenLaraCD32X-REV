@@ -75,4 +75,12 @@ echo "==> music";    rm -f "$OUT"/MUS[0-9][0-9].BIN; python3 "$HERE/tools/ol_sd_
 if [ -f "$RBF" ]; then cp "$RBF" "$OUT/mega-pro.rbf"; else echo "==> NO mega-pro.rbf yet ($RBF): build it with Quartus (fpga/doomsfx7/quartus/build_doomsfx.bat) and put it in the folder"; fi; fi
 if [ ! -f "$OUT/OPENLARA.SAV" ]; then python3 "$HERE/tools/ol_sd_rom.py" --sav "$OUT/OPENLARA.SAV"; echo "==> OPENLARA.SAV: new, empty"; else echo "==> OPENLARA.SAV: kept"; fi
 rm -f "$OUT"/*.cue
+# V8: the PRO's card folder in folders by extension (ol_sd.c d_pkd...): PKD, SFX, ROQ, RAW, and MUS for MUSnn.BIN; the
+# .32x, mega-pro.rbf and OPENLARA.SAV beside them.  The X series reads the one folder.
+if [ "$SDCART" != X ]; then
+  for d in LEVELS MOVIES PICS MUSIC levels movies pics mus PKD SFX ROQ RAW MUS; do rm -rf "$OUT/$d"; done; mkdir -p "$OUT/PKD" "$OUT/SFX" "$OUT/ROQ" "$OUT/RAW" "$OUT/MUS"
+  mv "$OUT"/*.PKD "$OUT/PKD/"; mv "$OUT"/*.SFX "$OUT/SFX/" 2>/dev/null || true
+  mv "$OUT"/*.ROQ "$OUT/ROQ/" 2>/dev/null || true; mv "$OUT"/IMAGE*.RAW "$OUT/RAW/" 2>/dev/null || true
+  mv "$OUT"/MUS[0-9][0-9].BIN "$OUT/MUS/" 2>/dev/null || true
+fi
 echo "==> done: $OUT  ($(du -sh "$OUT" | cut -f1)).  Copy the folder to the SD card's root, start $RNAME.32x"

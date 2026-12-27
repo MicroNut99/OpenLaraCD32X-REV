@@ -57,6 +57,16 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
 
+## The card's folder in folders (V8, 27 Dec 2026)
+
+The owner: "move the files using their file extensions, to thier respective three letter folder names. Except music
+files .bin. Move those to a folder called: mus". On the PRO `OpenLara32X_SDFX/` holds the `.32x`, `mega-pro.rbf` and
+`OPENLARA.SAV`, and `PKD/` (the levels), `SFX/` (their effects), `MUS/` (`MUSnn.BIN`), `ROQ/` (the movies), `RAW/`
+(the pictures). `sd/ol_sd.c`: `f_name` sets the file's folder (`f_sub`), `name_to` puts it before the name;
+`build_sd.sh` moves the files. Nothing else changed; the X series build reads the one folder as before. V8 does not
+read V7's flat folder. In ares: the logo movie, the menu, a new game (CAFE, SNOW, the Caves with music and effects),
+City of Vilcabamba with its loading picture, all from the new folders, no RV read. Not on the console yet.
+
 ## The movies at their places, the alpha page gone (V7, 27 Dec 2026)
 
 The owner: "Start it using the CORE Video, then go into the game menu. Make sure all of the videos start like they

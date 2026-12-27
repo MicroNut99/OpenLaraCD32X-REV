@@ -72,6 +72,16 @@ static char n_image0[13] SD_DATA = "IMAGE.RAW";
 static char n_mus[13] SD_DATA = "MUS00.BIN";
 static char n_sfx[13] SD_DATA = "LEVEL00X.SFX";      /* V6: a level's effects for the sound core (its name with .SFX) */
 static char n_sav[13] SD_DATA = "OPENLARA.SAV";
+/* V8 (the owner: "move the files using their file extensions, to thier respective three letter folder names.  Except
+   music files .bin.  Move those to a folder called: mus"): PKD, SFX, ROQ, RAW and MUS (MUSnn.BIN) in the card's folder;
+   the .32x, mega-pro.rbf and OPENLARA.SAV stay beside them.  The PRO only: the X series reads the one folder (OLSDX) */
+static char d_pkd[8] SD_DATA = "PKD/";
+static char d_sfx[8] SD_DATA = "SFX/";
+static char d_movies[8] SD_DATA = "ROQ/";
+static char d_pics[8] SD_DATA = "RAW/";
+static char d_music[8] SD_DATA = "MUS/";
+static char d_none[2] SD_DATA = { 0, 1 };
+static const char *f_sub = d_none;      /* the folder of the file f_name named last */
 #ifdef OLSDX
 static char n_mark[16] SD_DATA = "OLSV SAVE FILE";     /* at 0xF000 of OPENLARA.SAV (the X series writes sectors) */
 #endif
@@ -80,7 +90,7 @@ static char n_mark[16] SD_DATA = "OLSV SAVE FILE";     /* at 0xF000 of OPENLARA.
 static uint8_t  ol_ready = 0;           /* the MCU answered once */
 static uint8_t  ol_dead = 0;            /* ... or never did */
 static int8_t   ol_open = 0;            /* the MCU's one file: 1 the one in f_path, -1 the music's, 0 none */
-static char     f_path[40];             /* the file 38 named */
+static char     f_path[48];             /* the file 38 named */
 #endif
 static uint32_t f_len = 0;
 static uint32_t f_base = 0;             /* where it goes in the cart */
@@ -108,7 +118,7 @@ static void m_drop(void) SD_ATTR;
 static void sv_load(void) SD_ATTR;
 static int sv_store(uint32_t off) SD_ATTR;
 #endif
-static void name_to(char *dst, const char *name) SD_ATTR;
+static void name_to(char *dst, const char *sub, const char *name) SD_ATTR;
 static uint16_t tens(uint16_t v) SD_ATTR;
 static uint16_t mod60(uint16_t v) SD_ATTR;
 static void fail(uint16_t cmd, uint16_t step, int r) SD_ATTR;
@@ -267,11 +277,13 @@ static int ed_init(void)
 
 #endif /* !OLSDX */
 
-static void name_to(char *dst, const char *name)
+static void name_to(char *dst, const char *sub, const char *name)
 {
     uint16_t i;
     for (i = 0; i < SD_FOLDERLEN; i++)
         dst[i] = sd_path[i];
+    while (*sub)
+        dst[i++] = *sub++;
     while (*name)
         dst[i++] = *name++;
     dst[i] = 0;
@@ -315,6 +327,7 @@ static const char *f_name(uint16_t f, uint16_t *pslot)
         }
     }
     else { name = n_image0; slot = 0; }
+    f_sub = (f >= 300 && f < 311) ? d_movies : (f >= 400 && f < 425) ? d_sfx : (f >= 100 && f < 225) ? d_pkd : d_pics;
     *pslot = slot;
     return name;
 }
@@ -331,7 +344,7 @@ static void c_open(void)
     uint16_t slot;
 
     name = f_name(f, &slot);
-    name_to(f_path, name);
+    name_to(f_path, f_sub, name);
     f_base = (uint32_t)slot << SLOT_SHIFT;
     f_len = 0;
 
@@ -436,7 +449,7 @@ static void c_chunk(void)
 static uint8_t  ms_on = 0, ms_loop = 0;
 static uint32_t ms_pos = 0, ms_w = 0, ms_end = 0;      /* the file's place, the ring's, the end of the file's samples */
 static uint32_t ms_fp = 0;                              /* where the MCU's file pointer is (with ol_open -1) */
-static char     m_path[40] SD_DATA = { 1 };
+static char     m_path[48] SD_DATA = { 1 };
 
 static void m_drop(void) { }            /* (V3: a load in the background was dropped here; a stream opens its file again) */
 
@@ -546,7 +559,7 @@ static void c_music(void)
         n_mus[3] = (char)('0' + t10);
         n_mus[4] = (char)('0' + (t - (t10 << 3) - (t10 << 1)));
     }
-    name_to(m_path, n_mus);
+    name_to(m_path, d_music, n_mus);
 
     ol_park();
     RV_ON(sr);
@@ -604,7 +617,7 @@ static void sv_load(void)
     if (sv_asked)
         return;
     sv_asked = 1;
-    name_to(sv_path, n_sav);
+    name_to(sv_path, d_none, n_sav);
     ol_park();
     RV_ON(sr);
     r = ed_init();

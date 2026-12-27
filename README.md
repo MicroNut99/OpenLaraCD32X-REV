@@ -13,6 +13,8 @@
 > **V7 (27 Dec 2026): Core Design's logo movie at the start, then the menu**; every story movie seen starting at its
 > place and ending on A, B, C or Start; the GBA demo's "alpha demo" page after City of Vilcabamba is gone (Lost Valley
 > follows). In the ares emulator only so far.
+> **V8 (27 Dec 2026): the card's folder in folders** - `PKD/`, `SFX/`, `MUS/`, `ROQ/`, `RAW/`; the `.32x`, `mega-pro.rbf`
+> and `OPENLARA.SAV` beside them (the PRO). In the ares emulator only so far.
 > This branch is OpenLara CD32X **v1.8** (the disc build, `OpenLaraCD32X/build.sh`; its notes:
 > [docs/README_v1.8.md](docs/README_v1.8.md), [docs/OPENLARA_CD32X_RELEASE.md](docs/OPENLARA_CD32X_RELEASE.md)) with the
 > SD builds beside it (`OpenLaraCD32X/build_sd.sh`). The engine patch: [engine/](engine/README.md). The text below is
