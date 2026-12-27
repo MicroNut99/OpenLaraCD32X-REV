@@ -1,6 +1,6 @@
 diff -ruN a/src/fixed/camera.h b/src/fixed/camera.h
---- a/src/fixed/camera.h	2026-12-26 13:22:56.934441227 -0800
-+++ b/src/fixed/camera.h	2026-12-26 13:22:57.026884450 -0800
+--- a/src/fixed/camera.h	2026-12-27 09:30:23.402099978 -0800
++++ b/src/fixed/camera.h	2026-12-27 09:30:23.555152140 -0800
 @@ -3,6 +3,10 @@
  
  #include "common.h"
@@ -77,8 +77,8 @@ diff -ruN a/src/fixed/camera.h b/src/fixed/camera.h
  
  void Camera::toCombat()
 diff -ruN a/src/fixed/common.h b/src/fixed/common.h
---- a/src/fixed/common.h	2026-12-26 13:22:56.934891868 -0800
-+++ b/src/fixed/common.h	2026-12-26 13:22:57.027695225 -0800
+--- a/src/fixed/common.h	2026-12-27 09:30:23.402730269 -0800
++++ b/src/fixed/common.h	2026-12-27 09:30:23.555217357 -0800
 @@ -444,7 +444,11 @@
  #define MAX_MESHES          512
  #define MAX_STATIC_MESHES   50
@@ -207,8 +207,8 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  bool osLoadGame();
  void osJoyVibrate(int32 index, int32 L, int32 R);
 diff -ruN a/src/fixed/draw.h b/src/fixed/draw.h
---- a/src/fixed/draw.h	2026-12-26 13:22:56.935082501 -0800
-+++ b/src/fixed/draw.h	2026-12-26 13:22:57.027832255 -0800
+--- a/src/fixed/draw.h	2026-12-27 09:30:23.403009447 -0800
++++ b/src/fixed/draw.h	2026-12-27 09:30:23.555247344 -0800
 @@ -918,6 +918,19 @@
      char buf[32];
      int2str(fps, buf);
@@ -230,8 +230,8 @@ diff -ruN a/src/fixed/draw.h b/src/fixed/draw.h
  
  #ifdef PROFILING
 diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
---- a/src/fixed/enemy.h	2026-12-26 13:22:56.935175316 -0800
-+++ b/src/fixed/enemy.h	2026-12-26 13:22:57.027956287 -0800
+--- a/src/fixed/enemy.h	2026-12-27 09:30:23.403168831 -0800
++++ b/src/fixed/enemy.h	2026-12-27 09:30:23.555264073 -0800
 @@ -376,7 +376,11 @@
  
      X_INLINE int32 getRandomBox()
@@ -2011,8 +2011,8 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
  };
  
 diff -ruN a/src/fixed/fmt/pkd.h b/src/fixed/fmt/pkd.h
---- a/src/fixed/fmt/pkd.h	2026-12-26 13:22:56.935425608 -0800
-+++ b/src/fixed/fmt/pkd.h	2026-12-26 13:22:57.028426390 -0800
+--- a/src/fixed/fmt/pkd.h	2026-12-27 09:30:23.403589832 -0800
++++ b/src/fixed/fmt/pkd.h	2026-12-27 09:30:23.555624688 -0800
 @@ -41,6 +41,10 @@
      gBrightness = -128;
      palSet(level.palette, gSettings.video_gamma << 4, gBrightness);
@@ -2041,8 +2041,8 @@ diff -ruN a/src/fixed/fmt/pkd.h b/src/fixed/fmt/pkd.h
      // prepare fixed cameras
      memcpy(cameras, level.cameras, level.camerasCount * sizeof(FixedCamera));
 diff -ruN a/src/fixed/game.h b/src/fixed/game.h
---- a/src/fixed/game.h	2026-12-26 13:22:56.935496282 -0800
-+++ b/src/fixed/game.h	2026-12-26 13:22:57.028503562 -0800
+--- a/src/fixed/game.h	2026-12-27 09:30:23.403703989 -0800
++++ b/src/fixed/game.h	2026-12-27 09:30:23.555636721 -0800
 @@ -22,6 +22,14 @@
      gNextLevel = next;
  }
@@ -2208,8 +2208,8 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
              startLevel(gLevelID);
          }
 diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
---- a/src/fixed/inventory.h	2026-12-26 13:22:56.935710083 -0800
-+++ b/src/fixed/inventory.h	2026-12-26 13:22:57.028605170 -0800
+--- a/src/fixed/inventory.h	2026-12-27 09:30:23.403802266 -0800
++++ b/src/fixed/inventory.h	2026-12-27 09:30:23.555661115 -0800
 @@ -204,7 +204,8 @@
          OPT_BAR,
          OPT_SWITCH,
@@ -2529,8 +2529,8 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
  
              y += 18;
 diff -ruN a/src/fixed/item.h b/src/fixed/item.h
---- a/src/fixed/item.h	2026-12-26 13:22:56.935881838 -0800
-+++ b/src/fixed/item.h	2026-12-26 13:22:57.028788203 -0800
+--- a/src/fixed/item.h	2026-12-27 09:30:23.403938664 -0800
++++ b/src/fixed/item.h	2026-12-27 09:30:23.555685768 -0800
 @@ -29,7 +29,7 @@
  
  void* soundPlay(int16 id, const vec3i* pos)
@@ -2687,8 +2687,8 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
          // INIT_ITEM( UNUSED_18             , ??? );
          // INIT_ITEM( UNUSED_19             , ??? );
 diff -ruN a/src/fixed/lang/en.h b/src/fixed/lang/en.h
---- a/src/fixed/lang/en.h	2026-12-26 13:22:56.936061372 -0800
-+++ b/src/fixed/lang/en.h	2026-12-26 13:22:57.028883550 -0800
+--- a/src/fixed/lang/en.h	2026-12-27 09:30:23.404062437 -0800
++++ b/src/fixed/lang/en.h	2026-12-27 09:30:23.555726845 -0800
 @@ -389,6 +389,29 @@
      , "Lost City Of Tinnos"
      , "Meteorite Cavern"
@@ -2721,8 +2721,8 @@ diff -ruN a/src/fixed/lang/en.h b/src/fixed/lang/en.h
  #endif
 \ No newline at end of file
 diff -ruN a/src/fixed/lara.h b/src/fixed/lara.h
---- a/src/fixed/lara.h	2026-12-26 13:22:56.936421602 -0800
-+++ b/src/fixed/lara.h	2026-12-26 13:22:57.029141666 -0800
+--- a/src/fixed/lara.h	2026-12-27 09:30:23.404356052 -0800
++++ b/src/fixed/lara.h	2026-12-27 09:30:23.555746364 -0800
 @@ -2807,11 +2807,15 @@
          if (keys & IK_UP)      input |= IN_UP;
          if (keys & IK_DOWN)    input |= IN_DOWN;
@@ -2748,8 +2748,8 @@ diff -ruN a/src/fixed/lara.h b/src/fixed/lara.h
  
      void updateLook()
 diff -ruN a/src/fixed/level.h b/src/fixed/level.h
---- a/src/fixed/level.h	2026-12-26 13:22:56.936546244 -0800
-+++ b/src/fixed/level.h	2026-12-26 13:22:57.029204275 -0800
+--- a/src/fixed/level.h	2026-12-27 09:30:23.404437791 -0800
++++ b/src/fixed/level.h	2026-12-27 09:30:23.555860326 -0800
 @@ -20,7 +20,9 @@
  EWRAM_DATA Texture textures[MAX_TEXTURES]; // animated textures require memory swap
  EWRAM_DATA Sprite sprites[MAX_SPRITES];
@@ -2762,8 +2762,8 @@ diff -ruN a/src/fixed/level.h b/src/fixed/level.h
  
  EWRAM_DATA Room rooms[MAX_ROOMS];
 diff -ruN a/src/fixed/nav.h b/src/fixed/nav.h
---- a/src/fixed/nav.h	2026-12-26 13:22:56.936705916 -0800
-+++ b/src/fixed/nav.h	2026-12-26 13:22:57.029275806 -0800
+--- a/src/fixed/nav.h	2026-12-27 09:30:23.404539714 -0800
++++ b/src/fixed/nav.h	2026-12-27 09:30:23.555871693 -0800
 @@ -39,6 +39,17 @@
      uint16 altZone = altZones[boxIndex];
  
@@ -2817,8 +2817,8 @@ diff -ruN a/src/fixed/nav.h b/src/fixed/nav.h
  {
      if (nextBox != NO_BOX && nextBox != endBox)
 diff -ruN a/src/fixed/object.h b/src/fixed/object.h
---- a/src/fixed/object.h	2026-12-26 13:22:56.936861457 -0800
-+++ b/src/fixed/object.h	2026-12-26 13:22:57.029363530 -0800
+--- a/src/fixed/object.h	2026-12-27 09:30:23.404601468 -0800
++++ b/src/fixed/object.h	2026-12-27 09:30:23.555884000 -0800
 @@ -274,12 +274,17 @@
  
          setDoorState(close, false, room, nextPos.x, nextPos.z); // use the sector behind the door
@@ -2867,8 +2867,8 @@ diff -ruN a/src/fixed/object.h b/src/fixed/object.h
 +
  #endif
 diff -ruN a/src/fixed/room.h b/src/fixed/room.h
---- a/src/fixed/room.h	2026-12-26 13:22:56.937135134 -0800
-+++ b/src/fixed/room.h	2026-12-26 13:22:57.029539745 -0800
+--- a/src/fixed/room.h	2026-12-27 09:30:23.404913544 -0800
++++ b/src/fixed/room.h	2026-12-27 09:30:23.556504345 -0800
 @@ -579,11 +579,15 @@
      return roomsList;
  }
@@ -3025,7 +3025,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
          camera->lookAtItem = cameraItem;
 diff -ruN a/src/fixed/traps.h b/src/fixed/traps.h
 --- a/src/fixed/traps.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/fixed/traps.h	2026-12-26 13:22:57.029646129 -0800
++++ b/src/fixed/traps.h	2026-12-27 09:30:23.556534513 -0800
 @@ -0,0 +1,1605 @@
 +#ifndef H_TRAPS
 +#define H_TRAPS
@@ -4633,8 +4633,8 @@ diff -ruN a/src/fixed/traps.h b/src/fixed/traps.h
 +
 +#endif
 diff -ruN a/src/platform/32x/32x.h b/src/platform/32x/32x.h
---- a/src/platform/32x/32x.h	2026-12-26 13:22:56.940627258 -0800
-+++ b/src/platform/32x/32x.h	2026-12-26 13:22:57.031139101 -0800
+--- a/src/platform/32x/32x.h	2026-12-27 09:30:23.408731530 -0800
++++ b/src/platform/32x/32x.h	2026-12-27 09:30:23.557360535 -0800
 @@ -155,6 +155,65 @@
      CacheControl(0);\
      CacheControl(SH2_CCTL_CP | SH2_CCTL_CE);
@@ -4702,8 +4702,8 @@ diff -ruN a/src/platform/32x/32x.h b/src/platform/32x/32x.h
  
  #endif
 diff -ruN a/src/platform/32x/Makefile b/src/platform/32x/Makefile
---- a/src/platform/32x/Makefile	2026-12-26 13:22:56.940701765 -0800
-+++ b/src/platform/32x/Makefile	2026-12-26 13:22:57.029814845 -0800
+--- a/src/platform/32x/Makefile	2026-12-27 09:30:23.408974776 -0800
++++ b/src/platform/32x/Makefile	2026-12-27 09:30:23.556709870 -0800
 @@ -28,8 +28,65 @@
  INCPATH = -I. -I../../fixed -I$(ROOTDIR)/sh-elf/include -I$(ROOTDIR)/sh-elf/sh-elf/include
  
@@ -4788,8 +4788,8 @@ diff -ruN a/src/platform/32x/Makefile b/src/platform/32x/Makefile
  
  $(BUILD)/%.o: %.c
 diff -ruN a/src/platform/32x/asm/block_render.s b/src/platform/32x/asm/block_render.s
---- a/src/platform/32x/asm/block_render.s	2026-12-26 13:22:56.940898625 -0800
-+++ b/src/platform/32x/asm/block_render.s	2026-12-26 13:22:57.031297367 -0800
+--- a/src/platform/32x/asm/block_render.s	2026-12-27 09:30:23.409237989 -0800
++++ b/src/platform/32x/asm/block_render.s	2026-12-27 09:30:23.557427134 -0800
 @@ -26,10 +26,20 @@
  .align 2
  var_LMAP_ADDR:
@@ -4812,8 +4812,8 @@ diff -ruN a/src/platform/32x/asm/block_render.s b/src/platform/32x/asm/block_ren
          .word   FRAME_WIDTH
  
 diff -ruN a/src/platform/32x/asm/data.s b/src/platform/32x/asm/data.s
---- a/src/platform/32x/asm/data.s	2026-12-26 13:22:56.940992914 -0800
-+++ b/src/platform/32x/asm/data.s	2026-12-26 13:22:57.031362474 -0800
+--- a/src/platform/32x/asm/data.s	2026-12-27 09:30:23.409354455 -0800
++++ b/src/platform/32x/asm/data.s	2026-12-27 09:30:23.557444293 -0800
 @@ -1,12 +1,7 @@
          .text
 -/*
@@ -4853,8 +4853,8 @@ diff -ruN a/src/platform/32x/asm/data.s b/src/platform/32x/asm/data.s
 +#endif
 +        .align  4
 diff -ruN a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeFT.i
---- a/src/platform/32x/asm/rasterizeFT.i	2026-12-26 13:22:56.941737717 -0800
-+++ b/src/platform/32x/asm/rasterizeFT.i	2026-12-26 13:22:57.031929105 -0800
+--- a/src/platform/32x/asm/rasterizeFT.i	2026-12-27 09:30:23.410419750 -0800
++++ b/src/platform/32x/asm/rasterizeFT.i	2026-12-27 09:30:23.557627150 -0800
 @@ -80,10 +80,19 @@
          mov.l   r14, @-sp
          add     #-SP_SIZE, sp
@@ -4951,8 +4951,8 @@ diff -ruN a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeF
  .scanline_end_ft:
          mov.l   @(SP_LDX, sp), sLdx
 diff -ruN a/src/platform/32x/asm/rasterizeGT.i b/src/platform/32x/asm/rasterizeGT.i
---- a/src/platform/32x/asm/rasterizeGT.i	2026-12-26 13:22:56.941810405 -0800
-+++ b/src/platform/32x/asm/rasterizeGT.i	2026-12-26 13:22:57.031989263 -0800
+--- a/src/platform/32x/asm/rasterizeGT.i	2026-12-27 09:30:23.410525661 -0800
++++ b/src/platform/32x/asm/rasterizeGT.i	2026-12-27 09:30:23.557638639 -0800
 @@ -325,8 +325,58 @@
  .block_prepare_gt:
          shll    dtdx            // [delay slot] optional
@@ -5027,7 +5027,7 @@ diff -ruN a/src/platform/32x/asm/rasterizeGT.i b/src/platform/32x/asm/rasterizeG
  .scanline_end_fast_gt:
 diff -ruN a/src/platform/32x/bench.inc b/src/platform/32x/bench.inc
 --- a/src/platform/32x/bench.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/bench.inc	2026-12-26 13:22:57.032185492 -0800
++++ b/src/platform/32x/bench.inc	2026-12-27 09:30:23.558206115 -0800
 @@ -0,0 +1,41 @@
 +/* ---------------------------------------------------------------------------------------
 + * BENCH-1: a fixed, repeatable workload for measuring engine changes (make CD32X=1 BENCH=1,
@@ -5072,7 +5072,7 @@ diff -ruN a/src/platform/32x/bench.inc b/src/platform/32x/bench.inc
 +}
 diff -ruN a/src/platform/32x/carttest.inc b/src/platform/32x/carttest.inc
 --- a/src/platform/32x/carttest.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/carttest.inc	2026-12-26 13:22:57.032233320 -0800
++++ b/src/platform/32x/carttest.inc	2026-12-27 09:30:23.558402398 -0800
 @@ -0,0 +1,357 @@
 +/* ---------------------------------------------------------------------------------------
 + * CART-1: cart test for the 8 MB / 16 MB SRAM cart (MicroNut99 16MB-PCB-CD32X).
@@ -5432,8 +5432,8 @@ diff -ruN a/src/platform/32x/carttest.inc b/src/platform/32x/carttest.inc
 +        osSetPalette(gGamePalette);                /* the menu's colours back */
 +}
 diff -ruN a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
---- a/src/platform/32x/crt0.s	2026-12-26 13:22:56.942101293 -0800
-+++ b/src/platform/32x/crt0.s	2026-12-26 13:22:57.030726074 -0800
+--- a/src/platform/32x/crt0.s	2026-12-27 09:30:23.410947587 -0800
++++ b/src/platform/32x/crt0.s	2026-12-27 09:30:23.557262226 -0800
 @@ -605,12 +605,33 @@
  
          ! handle CMD IRQ (remove nops if more than 8 cycles)
@@ -5515,7 +5515,7 @@ diff -ruN a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
  
 diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 --- a/src/platform/32x/fmv.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/fmv.inc	2026-12-26 13:22:57.030807795 -0800
++++ b/src/platform/32x/fmv.inc	2026-12-27 09:30:23.557286066 -0800
 @@ -0,0 +1,773 @@
 +/* ---------------------------------------------------------------------------------------
 + * FMV-1: the original game's movies (RoQ video + DPCM sound), played from the passport.
@@ -6291,8 +6291,8 @@ diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 +}
 +
 diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
---- a/src/platform/32x/main.cpp	2026-12-26 13:22:57.023320358 -0800
-+++ b/src/platform/32x/main.cpp	2026-12-26 13:22:57.030940267 -0800
+--- a/src/platform/32x/main.cpp	2026-12-27 09:30:23.551222472 -0800
++++ b/src/platform/32x/main.cpp	2026-12-27 09:30:23.557307363 -0800
 @@ -1,10 +1,343 @@
  const void* TRACKS_IMA;
  const void* TITLE_SCR;
@@ -8087,8 +8087,8 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
          fpsCounter++;
      }
 diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
---- a/src/platform/32x/rasterizer.h	2026-12-26 13:22:57.023436068 -0800
-+++ b/src/platform/32x/rasterizer.h	2026-12-26 13:22:57.201050895 -0800
+--- a/src/platform/32x/rasterizer.h	2026-12-27 09:30:23.551361124 -0800
++++ b/src/platform/32x/rasterizer.h	2026-12-27 09:30:23.933872912 -0800
 @@ -582,7 +582,7 @@
      }
  }
@@ -8159,8 +8159,8 @@ diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
      R++;
      int32 x = L->v.x;
 diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
---- a/src/platform/32x/render.cpp	2026-12-26 13:22:57.023553911 -0800
-+++ b/src/platform/32x/render.cpp	2026-12-26 13:22:57.201390733 -0800
+--- a/src/platform/32x/render.cpp	2026-12-27 09:30:23.551521074 -0800
++++ b/src/platform/32x/render.cpp	2026-12-27 09:30:23.933899844 -0800
 @@ -46,6 +46,70 @@
  #define FACE_GOURAUD    (2 << FACE_TYPE_SHIFT)
  #define FACE_TEXTURE    0x3FFF
@@ -8875,7 +8875,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
 +#endif
 diff -ruN a/src/platform/32x/roq.h b/src/platform/32x/roq.h
 --- a/src/platform/32x/roq.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/roq.h	2026-12-26 13:22:57.201500422 -0800
++++ b/src/platform/32x/roq.h	2026-12-27 09:30:23.933931403 -0800
 @@ -0,0 +1,129 @@
 +/* RoQ video decoder - from Victor Luchits' Doom 32X: Resurrection (d32xr, MIT licence,
 +   Copyright (c) 2024 Victor Luchits), decoder by Dr. Tim Ferguson (2001).
@@ -9008,7 +9008,7 @@ diff -ruN a/src/platform/32x/roq.h b/src/platform/32x/roq.h
 +#endif
 diff -ruN a/src/platform/32x/roq_read.c b/src/platform/32x/roq_read.c
 --- a/src/platform/32x/roq_read.c	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/roq_read.c	2026-12-26 13:22:57.201547169 -0800
++++ b/src/platform/32x/roq_read.c	2026-12-27 09:30:23.933959447 -0800
 @@ -0,0 +1,593 @@
 +/* ------------------------------------------------------------------------
 + * Id Software's RoQ video file format decoder
@@ -9605,8 +9605,8 @@ diff -ruN a/src/platform/32x/roq_read.c b/src/platform/32x/roq_read.c
 +#endif // CD32X
 diff -ruN a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 --- a/src/platform/32x/sfx.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/sfx.inc	2026-12-26 13:22:57.030988823 -0800
-@@ -0,0 +1,334 @@
++++ b/src/platform/32x/sfx.inc	2026-12-27 09:30:23.934203363 -0800
+@@ -0,0 +1,462 @@
 +/* ---------------------------------------------------------------------------------------
 + * SFX-2: every sound effect of the level through the 32X PWM (included by main.cpp after
 + *   fmv.inc, CD32X build only).
@@ -9866,8 +9866,122 @@ diff -ruN a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 +}
 +
 +/* ----------------------------------------------------------------------------- the master */
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++/* ---------------------------------------------------------------------------------------
++ * V6 (the owner, 27 Dec 2026: "Yes go on improving the effects"): on the Mega EverDrive PRO the effects play through
++ *   the FPGA sound core's 6 voices (fpga/doomsfx, kit 7: the mega-pro.rbf that plays the music) in place of the PWM
++ *   mixer - at the samples' own 22,050 Hz, where the PWM bank has them at 6,000 to 8,000 Hz.
++ *   The samples: <LEVEL>.SFX on the SD card (tools/ol_sfx_fx.py: the core's bank - 'SB', the count, each sound's place
++ *   and length, 16-bit samples), copied to the cart's second memory chip (cart 0x800000, which nothing else uses) once
++ *   when its level comes: file 400 + the level's number, by the level load's own commands 38 and 46.
++ *   A voice's position is 16.16 in samples, so a sound of more than 65,535 samples cannot be: the tool keeps a sound
++ *   to 2.9 s at 22,050 Hz, to 5.8 s at 11,025 Hz, and a longer one at 8,000 Hz - by the length of the same sound in the
++ *   level file's PWM bank, which is what is read here for each sound's pitch (gFxBase).
++ *   The master does it all: a command is a few cart reads.  With no .SFX file, an older core or no core the PWM mixer
++ *   plays as before.  The engine's modes as in the mixer: UNIQUE - a sound that plays only gets the new volume;
++ *   REPLAY - it starts again; a full set of voices gives up its quietest for a louder sound.
++ * --------------------------------------------------------------------------------------- */
++#include "sdfx.h"
++#define FX_VOICES   6
++static int32  gFxOn = 0;                        /* the level's effects play through the core */
++static int32  gFxLevel = -1;                    /* whose .SFX is in the cart's second chip */
++static uint16 gFxBase[128];                     /* a sound's pitch at the engine's 1.0 (the core: 1024 = 11,025 Hz); 0: none */
++static int16  gFxIdx[FX_VOICES];                /* the sound a voice plays, -1: free */
++static int16  gFxVol[FX_VOICES];
++static int32  gFxT[FX_VOICES];                  /* gFrameIndex when it started */
++
++static void fxVoice(int32 op, int32 v, int32 index, int32 vol, int32 pitch)
++{
++    int32 p = (int32(gFxBase[index]) * pitch) >> 7;     /* the engine's pitch: 128 = 1.0 */
++    if (p < 1) p = 1; else if (p > 16383) p = 16383;
++    int32 l = (vol * FX_SFX_VOL) >> 6;                  /* 0-64 -> 0-FX_SFX_VOL (sdfx.h) */
++    fxB(op | v);
++    if (op == 0x80) fxB(index);
++    fxB(l); fxB(l); fxB(p >> 7); fxB(p & 127);
++    fxB(0); fxB(0);                                     /* no low-pass, no echo */
++}
++
++static bool fxPlay(int32 index, int32 volume, int32 pitch, int32 mode)
++{
++    if (index < 0 || index > 127 || volume <= 0 || !gFxBase[index])
++        return true;
++    if (volume > 64) volume = 64;
++    if (pitch < 1) pitch = 1; else if (pitch > 255) pitch = 255;
++    uint16 act = FX_CART(0x3FFE04);                     /* status word 2: bits 0-5 the voices that play */
++    for (int32 v = 0; v < FX_VOICES; v++)               /* (a voice just started may not show yet) */
++        if (gFxIdx[v] >= 0 && !((act >> v) & 1) && uint32(gFrameIndex - gFxT[v]) > 3)
++            gFxIdx[v] = -1;
++    if (mode == UNIQUE || mode == REPLAY)
++        for (int32 v = 0; v < FX_VOICES; v++)
++            if (gFxIdx[v] == index)
++            {
++                gFxVol[v] = int16(volume);
++                if (mode == REPLAY) { fxVoice(0x80, v, index, volume, pitch); gFxT[v] = gFrameIndex; }
++                else fxVoice(0x90, v, index, volume, pitch);
++                return true;
++            }
++    int32 best = -1;                                    /* a free voice, or the quietest */
++    for (int32 v = 0; v < FX_VOICES; v++)
++    {
++        if (gFxIdx[v] < 0) { best = v; break; }
++        if (best < 0 || gFxVol[v] < gFxVol[best])
++            best = v;
++    }
++    if (gFxIdx[best] >= 0 && gFxVol[best] > volume)
++        return true;
++    fxVoice(0x80, best, index, volume, pitch);
++    gFxIdx[best] = int16(index); gFxVol[best] = int16(volume); gFxT[best] = gFrameIndex;
++    return true;
++}
++
++static void fxStopSample(int32 index)
++{
++    for (int32 v = 0; v < FX_VOICES; v++)
++        if (gFxIdx[v] == index) { fxB(0xA0 | v); gFxIdx[v] = -1; }
++}
++
++static void fxStopAll()
++{
++    fxB(0xC0);
++    for (int32 v = 0; v < FX_VOICES; v++)
++        gFxIdx[v] = -1;
++}
++
++/* after a level load (and after a movie): bank / table / n / rate are the level file's PWM bank, checked.
++   false: the PWM mixer plays */
++static bool fxStart(const uint8* bank, const uint8* table, int32 n, int32 rate)
++{
++    gFxOn = 0;
++    if (n > 128 || !fxThere())
++        return false;
++    fxStopAll();
++    if (gFxLevel != int32(gLevelID))
++    {
++        gFxLevel = -1;                                  /* (the MCU's copy owns the chip: no voice plays meanwhile) */
++        if (cdLoadToCart(uint16(400 + int32(gLevelID))) <= 0)
++            return false;                               /* no .SFX file on the card */
++        gFxLevel = int32(gLevelID);
++    }
++    for (int32 i = 0; i < 128; i++)
++        gFxBase[i] = 0;
++    for (int32 i = 0; i < n; i++)
++    {
++        int32 ofs = int32(sfxRead32(table + i * 4));
++        if (ofs < 0)
++            continue;
++        uint32 len = sfxRead32(bank + ofs);             /* the sound's bytes at the PWM bank's rate */
++        uint32 ms = (len * 1000u) / uint32(rate);       /* (tools/ol_sfx_fx.py: the same sum) */
++        gFxBase[i] = ms <= 2900 ? 2048 : ms <= 5800 ? 1024 : 743;      /* 22,050 / 11,025 / 8,000 Hz */
++    }
++    gFxOn = 1;
++    return true;
++}
++#endif
 +void sfxBankStop()                              /* before a level load or a movie */
 +{
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn) { fxStopAll(); gFxOn = 0; }
++#endif
 +    if (!gSfxOn)
 +        return;
 +    MARS_WAIT();
@@ -9893,6 +10007,10 @@ diff -ruN a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 +    if (rate < 4000 || rate > 11025 || int32(rn & 0xFFFF) != n)
 +        return;
 +
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (fxStart(bank, SFX_THROUGH(o), n, rate))     /* V6: the sound core's voices - the PWM mixer stays off */
++        return;
++#endif
 +    SFX_SHARED(gSfxData) = bank;
 +    SFX_SHARED(gSfxOffsets) = SFX_THROUGH(o);
 +    SFX_SHARED(gSfxCount) = n;
@@ -9919,6 +10037,10 @@ diff -ruN a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 +
 +bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no bank */
 +{
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn)
++        return fxPlay(index, volume, pitch, mode);
++#endif
 +    if (!gSfxOn)
 +        return false;
 +    if (index < 0 || index > 255 || volume <= 0)
@@ -9932,18 +10054,24 @@ diff -ruN a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 +
 +void sfxStopSample(int32 index)
 +{
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn) { fxStopSample(index); return; }
++#endif
 +    if (gSfxOn && index >= 0 && index <= 255)
 +        sfxPush((SFX_OP_STOP << 30) | uint32(index));
 +}
 +
 +void sfxStopAll()
 +{
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn) { fxStopAll(); return; }
++#endif
 +    if (gSfxOn)
 +        sfxPush(SFX_OP_STOPALL << 30);
 +}
 diff -ruN a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
---- a/src/platform/32x/sound.cpp	2026-12-26 13:22:57.023622794 -0800
-+++ b/src/platform/32x/sound.cpp	2026-12-26 13:22:57.031062847 -0800
+--- a/src/platform/32x/sound.cpp	2026-12-27 09:30:23.551616264 -0800
++++ b/src/platform/32x/sound.cpp	2026-12-27 09:30:23.557345252 -0800
 @@ -1,5 +1,396 @@
  #include "common.h"
  
@@ -10348,8 +10476,8 @@ diff -ruN a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
 +
 +#endif
 diff -ruN a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
---- a/src/platform/32x/src-md/Makefile	2026-12-26 13:22:57.023737774 -0800
-+++ b/src/platform/32x/src-md/Makefile	2026-12-26 13:22:57.202331977 -0800
+--- a/src/platform/32x/src-md/Makefile	2026-12-27 09:30:23.551784502 -0800
++++ b/src/platform/32x/src-md/Makefile	2026-12-27 09:30:23.934090885 -0800
 @@ -27,6 +27,17 @@
  TARGET = m68k
  LIBS = $(LIBPATH) -lc -lgcc -lnosys
@@ -10369,8 +10497,8 @@ diff -ruN a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
  all: $(TARGET).bin
  
 diff -ruN a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
---- a/src/platform/32x/src-md/crt0.s	2026-12-26 13:22:57.023975256 -0800
-+++ b/src/platform/32x/src-md/crt0.s	2026-12-26 13:22:57.202440584 -0800
+--- a/src/platform/32x/src-md/crt0.s	2026-12-27 09:30:23.552006532 -0800
++++ b/src/platform/32x/src-md/crt0.s	2026-12-27 09:30:23.934115956 -0800
 @@ -103,6 +103,10 @@
          move.w  #0x9100,(a0) /* reg 17 - window hpos */
          move.w  #0x92FF,(a0) /* reg 18 - window vpos */
@@ -10442,8 +10570,8 @@ diff -ruN a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
 +
          .align  4
 diff -ruN a/src/platform/32x/src-md/main.c b/src/platform/32x/src-md/main.c
---- a/src/platform/32x/src-md/main.c	2026-12-26 13:22:57.024240937 -0800
-+++ b/src/platform/32x/src-md/main.c	2026-12-26 13:22:57.202796166 -0800
+--- a/src/platform/32x/src-md/main.c	2026-12-27 09:30:23.552131364 -0800
++++ b/src/platform/32x/src-md/main.c	2026-12-27 09:30:23.934170024 -0800
 @@ -118,7 +118,11 @@
  
  int main(void)

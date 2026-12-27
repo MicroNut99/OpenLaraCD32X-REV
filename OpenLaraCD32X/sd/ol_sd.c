@@ -45,6 +45,7 @@ typedef volatile uint32_t vu32;
 
 #define WAIT_LIMIT  600000UL
 
+#define SFX_SLOT    64                  /* V6: 0x800000, the cart's second memory chip - the sound core's bank */
 #define SLOT_SHIFT  17                  /* a file's place in the cart: slot x 128 KB, as on the disc */
 #define LEVEL_SLOT  16                  /* 0x200000 */
 #define CAVES_SLOT  4                   /* 0x080000 */
@@ -69,6 +70,7 @@ static char n_fmv[11][13] SD_DATA = {
 static char n_image[13] SD_DATA = "IMAGE00.RAW";
 static char n_image0[13] SD_DATA = "IMAGE.RAW";
 static char n_mus[13] SD_DATA = "MUS00.BIN";
+static char n_sfx[13] SD_DATA = "LEVEL00X.SFX";      /* V6: a level's effects for the sound core (its name with .SFX) */
 static char n_sav[13] SD_DATA = "OPENLARA.SAV";
 #ifdef OLSDX
 static char n_mark[16] SD_DATA = "OLSV SAVE FILE";     /* at 0xF000 of OPENLARA.SAV (the X series writes sectors) */
@@ -292,6 +294,14 @@ static const char *f_name(uint16_t f, uint16_t *pslot)
     if (f >= 100 && f < 125)        name = n_level[f - 100];
     else if (f >= 200 && f < 225) { name = n_level[f - 200]; slot = CAVES_SLOT; }
     else if (f >= 300 && f < 311)   name = n_fmv[f - 300];
+    else if (f >= 400 && f < 425) {     /* V6: <LEVEL>.SFX, the level's sound effects as the sound core's bank
+                                           (fpga/doomsfx 'SB': tools/ol_sfx_fx.py) - to the cart's second chip, 0x800000 */
+        const char *s = n_level[f - 400];
+        uint16_t i = 0;
+        while (s[i] && s[i] != '.' && i < 8) { n_sfx[i] = s[i]; i++; }
+        n_sfx[i++] = '.'; n_sfx[i++] = 'S'; n_sfx[i++] = 'F'; n_sfx[i++] = 'X'; n_sfx[i] = 0;
+        name = n_sfx; slot = SFX_SLOT;
+    }
     else if (f >= 1 && f < 32) {
         uint16_t t10 = tens(f);
         n_image[5] = (char)('0' + t10);
@@ -372,8 +382,9 @@ static void c_chunk(void)
             n = 32768;
     }
     dest = f_base + (ring ? (uint32_t)(guard ? 60 : mod60(c)) << 15 : off);
-    if (n && f_base + off + n > 0x3FFC00UL && !ring)
-        n = 0, bad = 1;                 /* never over the sound core's window */
+    if (n && !ring && (f_base < 0x400000UL ? f_base + off + n > 0x3FFC00UL       /* never over the sound core's window */
+                                           : f_base + off + n > 0xE00000UL))     /* (V6: the second chip - never banks 28-31) */
+        n = 0, bad = 1;
     if (n) {
         ol_park();
         RV_ON(sr);

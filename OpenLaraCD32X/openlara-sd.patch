@@ -1,6 +1,6 @@
 diff --git a/src/fixed/draw.h b/src/fixed/draw.h
---- a/src/fixed/draw.h	2026-12-26 13:13:34.425227751 -0800
-+++ b/src/fixed/draw.h	2026-12-26 13:13:34.427884568 -0800
+--- a/src/fixed/draw.h	2026-12-27 09:29:04.485351067 -0800
++++ b/src/fixed/draw.h	2026-12-27 09:29:04.486723196 -0800
 @@ -918,6 +918,19 @@
      char buf[32];
      int2str(fps, buf);
@@ -22,8 +22,8 @@ diff --git a/src/fixed/draw.h b/src/fixed/draw.h
  
  #ifdef PROFILING
 diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
---- a/src/platform/32x/Makefile	2026-12-26 13:13:33.906975575 -0800
-+++ b/src/platform/32x/Makefile	2026-12-26 13:13:33.912426383 -0800
+--- a/src/platform/32x/Makefile	2026-12-27 09:29:04.347572943 -0800
++++ b/src/platform/32x/Makefile	2026-12-27 09:29:04.351562447 -0800
 @@ -71,10 +71,22 @@
  # too (asm/data.s leaves the levels out of the ROM in the CD32X build)
  CPPDEFS += -DCD32X
@@ -58,8 +58,8 @@ diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
  $(BUILD)/%.o: %.s
  	$(SHAS) $(SHASFLAGS) $(INCPATH) -o $@ $<
 diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
---- a/src/platform/32x/crt0.s	2026-12-26 13:13:34.198975593 -0800
-+++ b/src/platform/32x/crt0.s	2026-12-26 13:13:34.206136123 -0800
+--- a/src/platform/32x/crt0.s	2026-12-27 09:29:04.459572950 -0800
++++ b/src/platform/32x/crt0.s	2026-12-27 09:29:04.462301278 -0800
 @@ -605,12 +605,33 @@
  
          ! handle CMD IRQ (remove nops if more than 8 cycles)
@@ -140,8 +140,8 @@ diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
          .long   0xfffffe10
  
 diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
---- a/src/platform/32x/fmv.inc	2026-12-26 13:13:34.208347282 -0800
-+++ b/src/platform/32x/fmv.inc	2026-12-26 13:13:34.210247009 -0800
+--- a/src/platform/32x/fmv.inc	2026-12-27 09:29:04.464111226 -0800
++++ b/src/platform/32x/fmv.inc	2026-12-27 09:29:04.465707150 -0800
 @@ -81,6 +81,11 @@
  static uint16* gFmvSndBlock[FMV_SND_BLOCKS];    /* set by the master before the sound starts */
  static int32 gFmvSndBlocks = 2;
@@ -238,8 +238,8 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
      }
  
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
---- a/src/platform/32x/main.cpp	2026-12-26 13:13:34.358975602 -0800
-+++ b/src/platform/32x/main.cpp	2026-12-26 13:13:34.363173296 -0800
+--- a/src/platform/32x/main.cpp	2026-12-27 09:29:04.467397164 -0800
++++ b/src/platform/32x/main.cpp	2026-12-27 09:29:04.468991087 -0800
 @@ -27,8 +27,25 @@
      for (volatile int32 k = 0; k < 64; k++) {}
  }
@@ -470,8 +470,8 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  #ifdef CD32X
      /* on the console the Genesis layer (the loader's text) shows through the 32X picture */
 diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
---- a/src/platform/32x/sfx.inc	2026-12-26 13:13:34.365635594 -0800
-+++ b/src/platform/32x/sfx.inc	2026-12-26 13:13:34.367883280 -0800
+--- a/src/platform/32x/sfx.inc	2026-12-27 09:29:04.470717896 -0800
++++ b/src/platform/32x/sfx.inc	2026-12-27 09:29:04.472146309 -0800
 @@ -61,6 +61,10 @@
  static int32 gSfxRun = 0;                       /* slave: DMA running */
  static int32 gSfxPlaying;                       /* the block the DMA plays */
@@ -494,9 +494,173 @@ diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
  
      for (int32 i = 0; i < SFX_CHANNELS; i++)
          gSfxChan[i].p = NULL;
+@@ -249,8 +257,122 @@
+ }
+ 
+ /* ----------------------------------------------------------------------------- the master */
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++/* ---------------------------------------------------------------------------------------
++ * V6 (the owner, 27 Dec 2026: "Yes go on improving the effects"): on the Mega EverDrive PRO the effects play through
++ *   the FPGA sound core's 6 voices (fpga/doomsfx, kit 7: the mega-pro.rbf that plays the music) in place of the PWM
++ *   mixer - at the samples' own 22,050 Hz, where the PWM bank has them at 6,000 to 8,000 Hz.
++ *   The samples: <LEVEL>.SFX on the SD card (tools/ol_sfx_fx.py: the core's bank - 'SB', the count, each sound's place
++ *   and length, 16-bit samples), copied to the cart's second memory chip (cart 0x800000, which nothing else uses) once
++ *   when its level comes: file 400 + the level's number, by the level load's own commands 38 and 46.
++ *   A voice's position is 16.16 in samples, so a sound of more than 65,535 samples cannot be: the tool keeps a sound
++ *   to 2.9 s at 22,050 Hz, to 5.8 s at 11,025 Hz, and a longer one at 8,000 Hz - by the length of the same sound in the
++ *   level file's PWM bank, which is what is read here for each sound's pitch (gFxBase).
++ *   The master does it all: a command is a few cart reads.  With no .SFX file, an older core or no core the PWM mixer
++ *   plays as before.  The engine's modes as in the mixer: UNIQUE - a sound that plays only gets the new volume;
++ *   REPLAY - it starts again; a full set of voices gives up its quietest for a louder sound.
++ * --------------------------------------------------------------------------------------- */
++#include "sdfx.h"
++#define FX_VOICES   6
++static int32  gFxOn = 0;                        /* the level's effects play through the core */
++static int32  gFxLevel = -1;                    /* whose .SFX is in the cart's second chip */
++static uint16 gFxBase[128];                     /* a sound's pitch at the engine's 1.0 (the core: 1024 = 11,025 Hz); 0: none */
++static int16  gFxIdx[FX_VOICES];                /* the sound a voice plays, -1: free */
++static int16  gFxVol[FX_VOICES];
++static int32  gFxT[FX_VOICES];                  /* gFrameIndex when it started */
++
++static void fxVoice(int32 op, int32 v, int32 index, int32 vol, int32 pitch)
++{
++    int32 p = (int32(gFxBase[index]) * pitch) >> 7;     /* the engine's pitch: 128 = 1.0 */
++    if (p < 1) p = 1; else if (p > 16383) p = 16383;
++    int32 l = (vol * FX_SFX_VOL) >> 6;                  /* 0-64 -> 0-FX_SFX_VOL (sdfx.h) */
++    fxB(op | v);
++    if (op == 0x80) fxB(index);
++    fxB(l); fxB(l); fxB(p >> 7); fxB(p & 127);
++    fxB(0); fxB(0);                                     /* no low-pass, no echo */
++}
++
++static bool fxPlay(int32 index, int32 volume, int32 pitch, int32 mode)
++{
++    if (index < 0 || index > 127 || volume <= 0 || !gFxBase[index])
++        return true;
++    if (volume > 64) volume = 64;
++    if (pitch < 1) pitch = 1; else if (pitch > 255) pitch = 255;
++    uint16 act = FX_CART(0x3FFE04);                     /* status word 2: bits 0-5 the voices that play */
++    for (int32 v = 0; v < FX_VOICES; v++)               /* (a voice just started may not show yet) */
++        if (gFxIdx[v] >= 0 && !((act >> v) & 1) && uint32(gFrameIndex - gFxT[v]) > 3)
++            gFxIdx[v] = -1;
++    if (mode == UNIQUE || mode == REPLAY)
++        for (int32 v = 0; v < FX_VOICES; v++)
++            if (gFxIdx[v] == index)
++            {
++                gFxVol[v] = int16(volume);
++                if (mode == REPLAY) { fxVoice(0x80, v, index, volume, pitch); gFxT[v] = gFrameIndex; }
++                else fxVoice(0x90, v, index, volume, pitch);
++                return true;
++            }
++    int32 best = -1;                                    /* a free voice, or the quietest */
++    for (int32 v = 0; v < FX_VOICES; v++)
++    {
++        if (gFxIdx[v] < 0) { best = v; break; }
++        if (best < 0 || gFxVol[v] < gFxVol[best])
++            best = v;
++    }
++    if (gFxIdx[best] >= 0 && gFxVol[best] > volume)
++        return true;
++    fxVoice(0x80, best, index, volume, pitch);
++    gFxIdx[best] = int16(index); gFxVol[best] = int16(volume); gFxT[best] = gFrameIndex;
++    return true;
++}
++
++static void fxStopSample(int32 index)
++{
++    for (int32 v = 0; v < FX_VOICES; v++)
++        if (gFxIdx[v] == index) { fxB(0xA0 | v); gFxIdx[v] = -1; }
++}
++
++static void fxStopAll()
++{
++    fxB(0xC0);
++    for (int32 v = 0; v < FX_VOICES; v++)
++        gFxIdx[v] = -1;
++}
++
++/* after a level load (and after a movie): bank / table / n / rate are the level file's PWM bank, checked.
++   false: the PWM mixer plays */
++static bool fxStart(const uint8* bank, const uint8* table, int32 n, int32 rate)
++{
++    gFxOn = 0;
++    if (n > 128 || !fxThere())
++        return false;
++    fxStopAll();
++    if (gFxLevel != int32(gLevelID))
++    {
++        gFxLevel = -1;                                  /* (the MCU's copy owns the chip: no voice plays meanwhile) */
++        if (cdLoadToCart(uint16(400 + int32(gLevelID))) <= 0)
++            return false;                               /* no .SFX file on the card */
++        gFxLevel = int32(gLevelID);
++    }
++    for (int32 i = 0; i < 128; i++)
++        gFxBase[i] = 0;
++    for (int32 i = 0; i < n; i++)
++    {
++        int32 ofs = int32(sfxRead32(table + i * 4));
++        if (ofs < 0)
++            continue;
++        uint32 len = sfxRead32(bank + ofs);             /* the sound's bytes at the PWM bank's rate */
++        uint32 ms = (len * 1000u) / uint32(rate);       /* (tools/ol_sfx_fx.py: the same sum) */
++        gFxBase[i] = ms <= 2900 ? 2048 : ms <= 5800 ? 1024 : 743;      /* 22,050 / 11,025 / 8,000 Hz */
++    }
++    gFxOn = 1;
++    return true;
++}
++#endif
+ void sfxBankStop()                              /* before a level load or a movie */
+ {
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn) { fxStopAll(); gFxOn = 0; }
++#endif
+     if (!gSfxOn)
+         return;
+     MARS_WAIT();
+@@ -276,6 +398,10 @@
+     if (rate < 4000 || rate > 11025 || int32(rn & 0xFFFF) != n)
+         return;
+ 
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (fxStart(bank, SFX_THROUGH(o), n, rate))     /* V6: the sound core's voices - the PWM mixer stays off */
++        return;
++#endif
+     SFX_SHARED(gSfxData) = bank;
+     SFX_SHARED(gSfxOffsets) = SFX_THROUGH(o);
+     SFX_SHARED(gSfxCount) = n;
+@@ -302,6 +428,10 @@
+ 
+ bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no bank */
+ {
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn)
++        return fxPlay(index, volume, pitch, mode);
++#endif
+     if (!gSfxOn)
+         return false;
+     if (index < 0 || index > 255 || volume <= 0)
+@@ -315,12 +445,18 @@
+ 
+ void sfxStopSample(int32 index)
+ {
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn) { fxStopSample(index); return; }
++#endif
+     if (gSfxOn && index >= 0 && index <= 255)
+         sfxPush((SFX_OP_STOP << 30) | uint32(index));
+ }
+ 
+ void sfxStopAll()
+ {
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn) { fxStopAll(); return; }
++#endif
+     if (gSfxOn)
+         sfxPush(SFX_OP_STOPALL << 30);
+ }
 diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
---- a/src/platform/32x/sound.cpp	2026-12-26 13:13:34.371210005 -0800
-+++ b/src/platform/32x/sound.cpp	2026-12-26 13:13:34.372965025 -0800
+--- a/src/platform/32x/sound.cpp	2026-12-27 09:29:04.473628242 -0800
++++ b/src/platform/32x/sound.cpp	2026-12-27 09:29:04.474970876 -0800
 @@ -16,10 +16,113 @@
  #define SND_CMD_STOP        54
  #define SND_TRACK_FIRST     2
@@ -667,8 +831,8 @@ diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
      return false;
  }
 diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
---- a/src/platform/32x/src-md/Makefile	2026-12-26 13:13:34.414795545 -0800
-+++ b/src/platform/32x/src-md/Makefile	2026-12-26 13:13:34.416839605 -0800
+--- a/src/platform/32x/src-md/Makefile	2026-12-27 09:29:04.476697499 -0800
++++ b/src/platform/32x/src-md/Makefile	2026-12-27 09:29:04.478065252 -0800
 @@ -27,6 +27,17 @@
  TARGET = m68k
  LIBS = $(LIBPATH) -lc -lgcc -lnosys
@@ -688,8 +852,8 @@ diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
  all: $(TARGET).bin
  
 diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
---- a/src/platform/32x/src-md/crt0.s	2026-12-26 13:13:34.418349058 -0800
-+++ b/src/platform/32x/src-md/crt0.s	2026-12-26 13:13:34.418975606 -0800
+--- a/src/platform/32x/src-md/crt0.s	2026-12-27 09:29:04.479489223 -0800
++++ b/src/platform/32x/src-md/crt0.s	2026-12-27 09:29:04.480748443 -0800
 @@ -103,6 +103,10 @@
          move.w  #0x9100,(a0) /* reg 17 - window hpos */
          move.w  #0x92FF,(a0) /* reg 18 - window vpos */
@@ -761,8 +925,8 @@ diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
 +
          .align  4
 diff --git a/src/platform/32x/src-md/main.c b/src/platform/32x/src-md/main.c
---- a/src/platform/32x/src-md/main.c	2026-12-26 13:13:34.421837532 -0800
-+++ b/src/platform/32x/src-md/main.c	2026-12-26 13:13:34.423525705 -0800
+--- a/src/platform/32x/src-md/main.c	2026-12-27 09:29:04.482179509 -0800
++++ b/src/platform/32x/src-md/main.c	2026-12-27 09:29:04.483584918 -0800
 @@ -118,7 +118,11 @@
  
  int main(void)

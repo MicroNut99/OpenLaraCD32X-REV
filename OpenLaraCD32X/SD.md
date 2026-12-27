@@ -57,6 +57,31 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
 
+## The effects through the sound core (V6, 27 Dec 2026)
+
+The owner: "Yes go on improving the effects". Until V5 the effects were the CD version's: the 32X PWM mixer on the
+slave SH2, from a bank in the level file at 6,000 to 8,000 Hz (what fits in the cart beside the level). The game's own
+samples are 8-bit at 22,050 Hz. On the PRO they now play through the sound core's 6 voices (`sfx.inc` `fxStart`,
+`fxPlay`), at their own rate:
+
+- `tools/ol_sfx_fx.py` writes each level's sounds as the core's bank, `<LEVEL>.SFX` (16-bit words; 0.1 to 3.2 MB), beside
+  the level on the card. A voice's place is 16.16 in samples, so a sound holds 65,535 samples at most: more than 2.9 s
+  goes at 11,025 Hz, more than 5.8 s at 8,000 Hz (four sounds in the whole game). The tool and the game take a sound's
+  length from the level file's PWM bank, by the same sum, so they agree on each sound's pitch.
+- When a level comes, the game copies its `.SFX` to the cart's second memory chip (cart 0x800000: nothing else uses
+  it) with the level load's own commands 38 and 46 - file 400 + the level's number (`ol_sd.c` `f_name`); about a second
+  more a level. The music's stream is fed between the chunks.
+- A sound is a few cart reads from the master (PLAY: the voice, the sound, the volume, the pitch). The engine's modes
+  as in the mixer; with all 6 voices busy the quietest gives way to a louder sound (the mixer had 8 channels).
+  The PWM mixer is not started, so the slave has its 3 % back.
+- Levels: a voice at the engine's full volume is 24 of the core's 127, the music 80 (V5: 100). In ares that puts the
+  effects where the PWM mixer had them beside the music (-0.5 dB) and the music 1.9 dB lower: the core's mix clamps, as
+  DOOM32X_SDFX V18 showed on the console.
+- No `.SFX` on the card, an older core or none: the PWM mixer plays, as before. The X series build is unchanged.
+- In ares (Caves): the effects play through the core, 17-18 frames a second (V5: 16), 31 ms a second for the music,
+  0 samples held, no RV read. Not tried there: a second level's bank after the first, the effects after a movie.
+  **Not on the console yet.**
+
 ## The music
 
 **V5 (26 Dec 2026): 8 bits a sample.** The core is kit 7 (`fpga/doomsfx7`, DOOM32X_SDFX V20's: the same `mega-pro.rbf`).

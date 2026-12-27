@@ -63,6 +63,9 @@ for f in "$T"/*.PKD; do
 done
 SZ=$(stat -c %s "$OUT/LEVEL1.PKD"); [ "$SZ" -le 1572864 ] || { echo "*** LEVEL1.PKD is $SZ bytes - over 1.5 MB, it would reach the level slot"; exit 1; }
 echo "    $(ls "$OUT"/*.PKD | wc -l) levels"
+# V6: on the PRO the effects play through the sound core's voices - each level's sounds as the core's bank, <LEVEL>.SFX
+rm -f "$OUT"/*.SFX
+if [ "$SDCART" != X ]; then echo "==> effects for the sound core"; python3 "$HERE/tools/ol_sfx_fx.py" "$HERE/gba/packer/out32x" "$OUT" | tail -${SFXLINES:-30}; fi
 echo "==> pictures"; python3 "$HERE/tools/make_ol_pictures.py" "${PS1PICS:-$HERE/pictures}" "$HERE/gba/packer/TR1_PC/DATA" "${UBPICS:-$HERE/pictures}" "$T" > /dev/null; cp "$T"/IMAGE[0-9]*.RAW "$OUT/" 2>/dev/null || true
 echo "    $(ls "$OUT"/IMAGE*.RAW 2>/dev/null | wc -l) pictures"
 rm -rf "$T"

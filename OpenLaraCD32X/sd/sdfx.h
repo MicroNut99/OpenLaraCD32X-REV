@@ -8,7 +8,11 @@
 #define SDFX_H
 #ifdef CD32X_SD
 #define FX_CART(o)      (*(volatile uint16 *)(0x22000000 + (o)))
-#define FX_MUSIC_VOL    100             /* 0-127 */
+#define FX_MUSIC_VOL    80              /* 0-127 (V5: 100).  V6: the effects play through the core too, and the core's
+                                           mix clamps (DOOM32X_SDFX V18 on the console: six voices and a track, each at
+                                           full scale, crackled) - so the music a little lower, and */
+#define FX_SFX_VOL      24              /* a voice at the engine's full volume, 0-127: in ares this is the level the PWM
+                                           mixer's effects had beside the music (SFX_GAIN 2, right on the console) */
 #define FX_PIECE_CMD    47
 static inline void fxB(int32 b)         { (void)FX_CART(0x3FFC00 + 2 * b); }
 /* kit 6 on: the stream, 44,100 Hz files */
