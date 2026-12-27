@@ -1,3 +1,38 @@
+diff --git a/src/fixed/game.h b/src/fixed/game.h
+--- a/src/fixed/game.h	2026-12-27 14:46:56.313931715 -0800
++++ b/src/fixed/game.h	2026-12-27 14:42:42.995508862 -0800
+@@ -14,11 +14,14 @@
+ 
+ void nextLevel(LevelID next)
+ {
++#ifndef CD32X   /* V7: the GBA demo stopped after City of Vilcabamba ("Thanks for playing the OpenLara alpha
++                   demo!", then the title); every level is on the card, so Lost Valley follows */
+     if ((next == LVL_TR1_3A) && (inventory.state == INV_STATE_NONE)) // alpha version
+     {
+         inventory.open(players[0], INV_PAGE_END);
+         return;
+     }
++#endif
+     gNextLevel = next;
+ }
+ 
+@@ -362,6 +365,16 @@
+         updateLevel(frames);
+     }
+ 
++#ifdef CD32X_TESTEND    /* V7, test builds only: every level ends by itself after a few seconds */
++    {
++        static int32 testEnd = 0;
++        if ((gLevelID != LVL_TR1_TITLE) && (inventory.state == INV_STATE_NONE) && (gNextLevel == LVL_MAX))
++        {
++            testEnd += frames;
++            if (testEnd > CD32X_TESTEND) { testEnd = 0; nextLevelEnd(); }
++        }
++    }
++#endif
+     if ((gNextLevel != LVL_MAX) && (inventory.state == INV_STATE_NONE))
+     {
+     #ifdef CD32X
 diff --git a/src/fixed/draw.h b/src/fixed/draw.h
 --- a/src/fixed/draw.h	2026-12-27 09:29:04.485351067 -0800
 +++ b/src/fixed/draw.h	2026-12-27 09:29:04.486723196 -0800
@@ -140,8 +175,8 @@ diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
          .long   0xfffffe10
  
 diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
---- a/src/platform/32x/fmv.inc	2026-12-27 09:29:04.464111226 -0800
-+++ b/src/platform/32x/fmv.inc	2026-12-27 09:29:04.465707150 -0800
+--- a/src/platform/32x/fmv.inc	2026-12-24 20:01:00.000000000 -0800
++++ b/src/platform/32x/fmv.inc	2026-12-27 14:31:39.505696036 -0800
 @@ -81,6 +81,11 @@
  static uint16* gFmvSndBlock[FMV_SND_BLOCKS];    /* set by the master before the sound starts */
  static int32 gFmvSndBlocks = 2;
@@ -227,19 +262,38 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
      SH2_DMA_CHCR1 = 0;                          /* stop, then slowly down to 0 (no click) */
      int32 last = FMV_PWM(a.val);
      if (last > FMV_CENTER * 2) last = FMV_CENTER * 2;
-@@ -457,7 +493,9 @@
+@@ -433,6 +469,7 @@
+ 
+ /* plays movie n (0 CORE, 1 MANSION, 2 CAFE, 3 SNOW, 4 LIFT, 5 VISION, 6 CANYON, 7 PYRAMID,
+    8 PRISON, 9 ESCAPE, 10 END); false = not played (not on the disc / too big / no memory) */
++int32 gFmvQuiet = 0;                            /* V7: a movie that is not on the card is passed over in silence */
+ static bool fmvPlay(int32 n)
+ {
+ #ifdef CD32X_OVERLAP
+@@ -457,7 +494,10 @@
      if (len <= 8 || len >= (0x2000 << 15))      /* FMV-2: any size up to 256 MB */
      {
          renderScratchDone();
+-        fmvFail(FMV_YELLOW);
 +#ifndef CD32X_SDX                               /* SD-1, the X series: the movies that would have to stream are left out */
-         fmvFail(FMV_YELLOW);
++        if (!gFmvQuiet)                         /* (V7: the logo movie at the start may be missing) */
++            fmvFail(FMV_YELLOW);
 +#endif
          return false;
      }
  
+@@ -468,7 +508,7 @@
+     edpHome();                                  /* EDPAGES-1: the ring goes into page 1's slot */
+ #endif
+ 
+-    splashBegin();
++    if (!gFmvQuiet) splashBegin();              /* (V7: the logo movie at the start comes out of black) */
+     MARS_SYS_COMM4 = MARS_CMD_FMV_PWM;          /* the slave turns the PWM on meanwhile */
+     gCartLevel = -1;                            /* the level slot is the movie's now */
+ 
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
---- a/src/platform/32x/main.cpp	2026-12-27 09:29:04.467397164 -0800
-+++ b/src/platform/32x/main.cpp	2026-12-27 09:29:04.468991087 -0800
+--- a/src/platform/32x/main.cpp	2026-12-24 20:01:00.000000000 -0800
++++ b/src/platform/32x/main.cpp	2026-12-27 14:29:50.171027761 -0800
 @@ -27,8 +27,25 @@
      for (volatile int32 k = 0; k < 64; k++) {}
  }
@@ -469,6 +523,24 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  
  #ifdef CD32X
      /* on the console the Genesis layer (the loader's text) shows through the 32X picture */
+@@ -1626,6 +1762,17 @@
+     osSaveSlots();                                 /* SLOTS-1: ask the Sub-CPU once, at start */
+     osUbOnDisc();                                  /* UB-1: likewise (no CD look-ups once music plays) */
+ #endif
++#if defined(CD32X_SD) && !defined(CD32X_BENCH)
++    {   /* V7 (the owner, 27 Dec 2026: "Start it using the CORE Video, then go into the game menu"): Core Design's logo
++           movie first, as the PC game - from the SD card it streams at once.  A, B, C or Start ends it.  A card
++           without CORE.ROQ goes straight on (no failure screen for it) */
++        extern bool osPlayVideo(int32 n);
++        extern int32 gFmvQuiet;
++        gFmvQuiet = 1;
++        osPlayVideo(0);
++        gFmvQuiet = 0;
++    }
++#endif
+     gameInit();
+ #ifdef CD32X_BENCH
+     gSettings.video_fps = 0;                       /* BENCH-1: no fps counter in the pictures */
 diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 --- a/src/platform/32x/sfx.inc	2026-12-27 09:29:04.470717896 -0800
 +++ b/src/platform/32x/sfx.inc	2026-12-27 09:29:04.472146309 -0800

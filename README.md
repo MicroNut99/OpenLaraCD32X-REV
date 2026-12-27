@@ -10,6 +10,9 @@
 > music (V4: 15-18), no sample held.
 > **V6 (27 Dec 2026): the sound effects through the sound core's voices**, at the game's own 22,050 Hz (the 32X mixer had
 > them at 6,000-8,000 Hz); each level's sounds are a `<LEVEL>.SFX` on the card. It runs on the console (27 Dec 2026).
+> **V7 (27 Dec 2026): Core Design's logo movie at the start, then the menu**; every story movie seen starting at its
+> place and ending on A, B, C or Start; the GBA demo's "alpha demo" page after City of Vilcabamba is gone (Lost Valley
+> follows). In the ares emulator only so far.
 > This branch is OpenLara CD32X **v1.8** (the disc build, `OpenLaraCD32X/build.sh`; its notes:
 > [docs/README_v1.8.md](docs/README_v1.8.md), [docs/OPENLARA_CD32X_RELEASE.md](docs/OPENLARA_CD32X_RELEASE.md)) with the
 > SD builds beside it (`OpenLaraCD32X/build_sd.sh`). The engine patch: [engine/](engine/README.md). The text below is

@@ -2041,9 +2041,20 @@ diff -ruN a/src/fixed/fmt/pkd.h b/src/fixed/fmt/pkd.h
      // prepare fixed cameras
      memcpy(cameras, level.cameras, level.camerasCount * sizeof(FixedCamera));
 diff -ruN a/src/fixed/game.h b/src/fixed/game.h
---- a/src/fixed/game.h	2026-12-27 09:30:23.403703989 -0800
-+++ b/src/fixed/game.h	2026-12-27 09:30:23.555636721 -0800
-@@ -22,6 +22,14 @@
+--- a/src/fixed/game.h	2026-12-25 01:04:28.511520178 -0800
++++ b/src/fixed/game.h	2026-12-27 14:42:42.995508862 -0800
+@@ -14,14 +14,25 @@
+ 
+ void nextLevel(LevelID next)
+ {
++#ifndef CD32X   /* V7: the GBA demo stopped after City of Vilcabamba ("Thanks for playing the OpenLara alpha
++                   demo!", then the title); every level is on the card, so Lost Valley follows */
+     if ((next == LVL_TR1_3A) && (inventory.state == INV_STATE_NONE)) // alpha version
+     {
+         inventory.open(players[0], INV_PAGE_END);
+         return;
+     }
++#endif
      gNextLevel = next;
  }
  
@@ -2058,7 +2069,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
  bool gameSave()
  {
      gSaveGame.version = SAVEGAME_VER;
-@@ -35,10 +43,22 @@
+@@ -35,10 +46,22 @@
  
      uint8* ptr = gSaveData;
      ItemObj* item = items;
@@ -2082,7 +2093,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
      gSaveGame.dataSize = ptr - gSaveData;
  
      return osSaveGame();
-@@ -52,19 +72,42 @@
+@@ -52,19 +75,42 @@
              return false;
      }
  
@@ -2127,7 +2138,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
      {
          ptr = item->load(ptr);
  
-@@ -139,7 +182,13 @@
+@@ -139,7 +185,13 @@
  
      gCurTrack = -1;
  
@@ -2141,7 +2152,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
  
      // prepare rooms
      for (int32 i = 0; i < level.roomsCount; i++)
-@@ -191,6 +240,10 @@
+@@ -191,6 +243,10 @@
              item->init(rooms + info->roomIndex);
          }
  
@@ -2152,7 +2163,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
          if (isCutsceneLevel())
          {
              gCinematicCamera.initCinematic();
-@@ -244,13 +297,18 @@
+@@ -244,13 +300,18 @@
  
  void updateItems()
  {
@@ -2173,8 +2184,20 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
  
      if (isCutsceneLevel())
      {
-@@ -306,10 +364,32 @@
+@@ -304,12 +365,44 @@
+         updateLevel(frames);
+     }
  
++#ifdef CD32X_TESTEND    /* V7, test builds only: every level ends by itself after a few seconds */
++    {
++        static int32 testEnd = 0;
++        if ((gLevelID != LVL_TR1_TITLE) && (inventory.state == INV_STATE_NONE) && (gNextLevel == LVL_MAX))
++        {
++            testEnd += frames;
++            if (testEnd > CD32X_TESTEND) { testEnd = 0; nextLevelEnd(); }
++        }
++    }
++#endif
      if ((gNextLevel != LVL_MAX) && (inventory.state == INV_STATE_NONE))
      {
 +    #ifdef CD32X
@@ -5515,8 +5538,8 @@ diff -ruN a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
  
 diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 --- a/src/platform/32x/fmv.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/fmv.inc	2026-12-27 09:30:23.557286066 -0800
-@@ -0,0 +1,773 @@
++++ b/src/platform/32x/fmv.inc	2026-12-27 14:31:39.505696036 -0800
+@@ -0,0 +1,775 @@
 +/* ---------------------------------------------------------------------------------------
 + * FMV-1: the original game's movies (RoQ video + DPCM sound), played from the passport.
 + *   Included by main.cpp (CD32X build only).  The movies were converted from the PC game's
@@ -5988,6 +6011,7 @@ diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 +
 +/* plays movie n (0 CORE, 1 MANSION, 2 CAFE, 3 SNOW, 4 LIFT, 5 VISION, 6 CANYON, 7 PYRAMID,
 +   8 PRISON, 9 ESCAPE, 10 END); false = not played (not on the disc / too big / no memory) */
++int32 gFmvQuiet = 0;                            /* V7: a movie that is not on the card is passed over in silence */
 +static bool fmvPlay(int32 n)
 +{
 +#ifdef CD32X_OVERLAP
@@ -6013,7 +6037,8 @@ diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 +    {
 +        renderScratchDone();
 +#ifndef CD32X_SDX                               /* SD-1, the X series: the movies that would have to stream are left out */
-+        fmvFail(FMV_YELLOW);
++        if (!gFmvQuiet)                         /* (V7: the logo movie at the start may be missing) */
++            fmvFail(FMV_YELLOW);
 +#endif
 +        return false;
 +    }
@@ -6025,7 +6050,7 @@ diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 +    edpHome();                                  /* EDPAGES-1: the ring goes into page 1's slot */
 +#endif
 +
-+    splashBegin();
++    if (!gFmvQuiet) splashBegin();              /* (V7: the logo movie at the start comes out of black) */
 +    MARS_SYS_COMM4 = MARS_CMD_FMV_PWM;          /* the slave turns the PWM on meanwhile */
 +    gCartLevel = -1;                            /* the level slot is the movie's now */
 +
@@ -6291,8 +6316,8 @@ diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 +}
 +
 diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
---- a/src/platform/32x/main.cpp	2026-12-27 09:30:23.551222472 -0800
-+++ b/src/platform/32x/main.cpp	2026-12-27 09:30:23.557307363 -0800
+--- a/src/platform/32x/main.cpp	2026-12-25 01:04:28.526635503 -0800
++++ b/src/platform/32x/main.cpp	2026-12-27 14:29:50.171027761 -0800
 @@ -1,10 +1,343 @@
  const void* TRACKS_IMA;
  const void* TITLE_SCR;
@@ -7901,11 +7926,11 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
 +            #else
                  flush_ot(1);
 +            #endif
-                 break;
++                break;
 +#ifdef CD32X
 +            case MARS_CMD_CACHE:            /* OL-2b: a new level is in the cart */
 +                CacheClear();
-+                break;
+                 break;
 +            case MARS_CMD_FMV_AUDIO:        /* FMV-1: a movie's sound, until the master stops it */
 +                fmvAudio();
 +                break;
@@ -7941,7 +7966,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  int main()
  {
      while ((MARS_SYS_INTMSK & MARS_SH2_ACCESS_VDP) == 0);
-@@ -194,23 +1738,75 @@
+@@ -194,23 +1738,86 @@
      SH2_WDT_WTCSR_TCNT = 0xA53E;
  
      MARS_SYS_COMM4 = 0;
@@ -7969,6 +7994,17 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
 +#ifdef CD32X
 +    osSaveSlots();                                 /* SLOTS-1: ask the Sub-CPU once, at start */
 +    osUbOnDisc();                                  /* UB-1: likewise (no CD look-ups once music plays) */
++#endif
++#if defined(CD32X_SD) && !defined(CD32X_BENCH)
++    {   /* V7 (the owner, 27 Dec 2026: "Start it using the CORE Video, then go into the game menu"): Core Design's logo
++           movie first, as the PC game - from the SD card it streams at once.  A, B, C or Start ends it.  A card
++           without CORE.ROQ goes straight on (no failure screen for it) */
++        extern bool osPlayVideo(int32 n);
++        extern int32 gFmvQuiet;
++        gFmvQuiet = 1;
++        osPlayVideo(0);
++        gFmvQuiet = 0;
++    }
 +#endif
      gameInit();
 +#ifdef CD32X_BENCH
@@ -8018,7 +8054,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
          }
  
          if (vsyncRate == 50)
-@@ -221,12 +1817,58 @@
+@@ -221,12 +1828,58 @@
          frame >>= 1;
  
          int32 delta = frame - lastFrame;
@@ -8077,7 +8113,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
          updateInput();
  
          gameUpdate(delta);
-@@ -236,6 +1878,8 @@
+@@ -236,6 +1889,8 @@
          gameRender();
  
          pageFlip();

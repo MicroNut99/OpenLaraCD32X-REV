@@ -57,6 +57,28 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
 
+## The movies at their places, the alpha page gone (V7, 27 Dec 2026)
+
+The owner: "Start it using the CORE Video, then go into the game menu. Make sure all of the videos start like they
+are suppose too with each new game/stage. Make sure The moves are skippable with a button press."
+
+- **The start**: `main.cpp` plays movie 0 (`CORE.ROQ`, Core Design's logo) before `gameInit()`, out of black (no
+  loading picture, `gFmvQuiet`), then the title menu comes. No `CORE.ROQ` on the card: straight to the menu.
+- **The places** (`fmv.inc` `osStoryMovies`, `game.h`), unchanged, now each seen starting in ares: CAFE then SNOW
+  before the Caves on a new game (Caves picked in the passport at the title), MANSION before Lara's Home, LIFT before
+  St. Francis' Folly, VISION before City of Khamoon, CANYON before Natla's Mines, PYRAMID before Atlantis, PRISON
+  before the last cut-scene, END after the Great Pyramid, then the credits and the title. A level picked in the
+  passport or a loaded save starts without a movie, as before. ESCAPE is in the passport's movie list only.
+- **Skipping**: A, B, C or Start ends a movie (after its first 5 pictures), as before. Tried in ares with Start (CORE),
+  B (CAFE, MANSION), C (SNOW), A (the others).
+- **A fault found on the way** (`game.h` `nextLevel`): the engine still had the GBA demo's end - City of Vilcabamba
+  finished, "Thanks for playing the OpenLara alpha demo!", then the title. Lost Valley could only be reached from
+  the passport. Out for every CD32X build (`#ifndef CD32X`); it is in v1.8's disc build too, which is not rebuilt here.
+- How it was tried: a test build (`EXTRA="-DCD32X_TESTEND=150"`, `game.h`: every level ends by itself after 5 s; never
+  in a release) run in ares from Tomb of Qualopec to the title, a key every 400 frames: the card's files were opened in
+  the game's order, each movie between its two levels, each level's `.SFX` after its level, no RV read. Then V7 itself:
+  the start, the new game, Lara's Home. Not on the console yet.
+
 ## The effects through the sound core (V6, 27 Dec 2026)
 
 The owner: "Yes go on improving the effects". Until V5 the effects were the CD version's: the 32X PWM mixer on the
@@ -167,7 +189,7 @@ Banks 28-31 are never used.
 | | |
 |---|---|
 | `build_sd.sh` | the build (applies `openlara-sd.patch` once; everything in it is behind `SD=1`) |
-| `openlara-sd.patch` | the engine's changes: `main.cpp`, `sound.cpp`, `fmv.inc`, `sfx.inc`, `crt0.s`, `Makefile`, `src-md/crt0.s`, `src-md/main.c`, `src-md/Makefile` |
+| `openlara-sd.patch` | the engine's changes: `fixed/game.h`, `fixed/draw.h`, `main.cpp`, `sound.cpp`, `fmv.inc`, `sfx.inc`, `crt0.s`, `Makefile`, `src-md/crt0.s`, `src-md/main.c`, `src-md/Makefile` |
 | `sd/ol_sd.c` | the 68000's answers (the PRO; the X series under `OLSDX`) |
 | `sd/ol_x7.h` | the X series' card: SPI, the sector stream, FAT32 |
 | `sd/sdfx.h` | the sound core's commands |
