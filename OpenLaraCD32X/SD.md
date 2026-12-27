@@ -80,7 +80,9 @@ samples are 8-bit at 22,050 Hz. On the PRO they now play through the sound core'
 - No `.SFX` on the card, an older core or none: the PWM mixer plays, as before. The X series build is unchanged.
 - In ares (Caves): the effects play through the core, 17-18 frames a second (V5: 16), 31 ms a second for the music,
   0 samples held, no RV read. Not tried there: a second level's bank after the first, the effects after a movie.
-  **Not on the console yet.**
+  **On the console (27 Dec 2026, the owner's clip of the Caves, guns drawn and fired): it runs - 9-15 frames a second,
+  27-39 ms a second for the music, 0 samples held. How the effects sound there is the owner's to say: the clip's sound
+  is too quiet to judge.**
 
 ## The music
 
