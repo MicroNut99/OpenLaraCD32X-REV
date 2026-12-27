@@ -4,7 +4,7 @@ OpenLara CD32X v1.8 with **no Sega CD and no boot stack**: one 4 MB `.32x` start
 and a folder on the SD card. The levels, the pictures, the movies, the music and the saves come from the card while
 the game runs. Built on the findings of SDCard-DeepStorage (`medpro/`, `doom32xsd/`).
 
-**State: V4 (the PRO: the music streamed, stereo at 44,100 Hz, kit 6) runs on the console - 25 Dec 2026: City of Vilcabamba from the card with its music, 10-16 frames a second, 15-18 ms a second for the music, 0 samples held, a save kept over a power-off. V5 (8-bit music, kit 7) and X V1 (the X series): the ares emulator only.**
+**State: V4 (the PRO: the music streamed, stereo at 44,100 Hz, kit 6) runs on the console - 25 Dec 2026: City of Vilcabamba from the card with its music, 10-16 frames a second, 15-18 ms a second for the music, 0 samples held, a save kept over a power-off. V5 (8-bit music, kit 7) runs on the console too (27 Dec 2026: below). X V1 (the X series): the ares emulator only.**
 
 ```
 VERSION=V1 bash build_sd.sh             ->  sd_out/OpenLara32X_SDFX/      the Mega EverDrive PRO
@@ -64,7 +64,8 @@ A track's samples are 8-bit codes in place of IMA's 4 (`fpga/doomsfx7/model/doom
 `tools/ol_sd_music.py`, `--4bit` for V4's files): on two of the owner's tracks the error is 55-57 dB under the music
 where IMA's is 34. A stereo 44,100 Hz track is 88 KB a second, so the feeder takes two pieces a call while less than
 256 KB is ahead. The game asks for kit 7. In ares: 31 ms a second for the stream in Caves (V4: 14-16), 16 frames a
-second, 0 samples held. **Not built with Quartus yet; not on the console.**
+second, 0 samples held. **On the console (27 Dec 2026, the owner's clip of the Caves, with the core he built: `mega-pro.rbf` md5
+`b7ae805f086fd30e15fbb2bd1fc0f710`): 9-14 frames a second, 34-39 ms a second for the stream, 0 samples held.**
 
 **V4 (25 Dec 2026): streamed, 44,100 Hz.** The core is kit 6 (`fpga/doomsfx`, DOOM32X_SDFX V18 / V19: the same
 `mega-pro.rbf`). A track is `MUSnn.BIN`, stereo, IMA ADPCM at the source's rate (`tools/ol_sd_music.py`: a 44,100 Hz
