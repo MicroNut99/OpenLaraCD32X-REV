@@ -1,3 +1,52 @@
+# OpenLara32X_SDFX: Tomb Raider from the Mega EverDrive PRO's SD card (branch `sdcard`)
+
+**It works: V10 runs on the console (the owner, 28 Dec 2026).** Genesis + 32X + Mega EverDrive PRO, no Sega CD, no
+disc. For players: [OpenLaraCD32X/PLAYERS_README.md](OpenLaraCD32X/PLAYERS_README.md).
+
+**What it is**
+
+- OpenLara CD32X (Tomb Raider, on XProger's OpenLara engine) as one 4 MB `.32x` and a folder, `OpenLara32X_SDFX`, on
+  the EverDrive's SD card. Everything the disc version took from the CD and the Sega CD comes from the card: the
+  levels, the pictures, the movies, the music, the sound effects - and the saves go back to it.
+- The whole game: every level, the cut-scenes, the story's movies at their places; Unfinished Business too when you
+  supply its four levels (Tomb Raider Gold).
+- Sound from the cart's FPGA (`mega-pro.rbf`, kit 7, this project's sound core): the music streamed from the card
+  while you play - High (44,100 Hz, 8-bit ADPCM), Medium (22,050 Hz, 8-bit), Low (22,050 Hz, 4-bit) or Off - and the
+  sound effects at their own 22,050 Hz, six at once.
+- Saves in a file on the card (`OPENLARA.SAV`), kept over a power-off.
+
+**What it isn't**
+
+- Not for any other cart: it needs the PRO's SD card commands and its FPGA. (The X series has its own build, with a
+  Sega CD for the music; it has run in the ares emulator only.)
+- Not MD+: with a `.cue` beside the ROM the cart's MCU leaves the file commands unread. Put none there.
+- Not a faster game: it is the same engine at the same frame rates as the disc version (9-15 frames a second in the
+  levels measured on the console). The card changes the loading and the sound, not the drawing.
+- Not a way round owning the game: no level, sound, music, movie or picture is in this repository. The folder is
+  built from your own Tomb Raider (PC) files and your own soundtrack.
+- Not the version on `main`: that is the Sega CD + RAM cart release (v1.4), untouched by this branch.
+
+**How it works**
+
+1. The EverDrive loads the `.32x` and, because `mega-pro.rbf` is beside it, this project's sound core in place of its
+   own mapper. The core keeps krikzz's mapper and the path to the cart's MCU, and adds the sound.
+2. The 68000 talks to the cart's MCU, which owns the SD card (krikzz's `edio` commands; `OpenLaraCD32X/sd/ol_sd.c`).
+   On a 32X those registers answer only with RV = 1, so that code runs from the 68000's work RAM with both SH2s kept
+   off the cart for the moment.
+3. A level (`PKD/`) is copied from the card into the cart's memory by the MCU at about 5 MB a second, and the SH2s
+   run it from there as they ran it from the RAM cart. Its sound effects (`SFX/`) go into the cart's second memory
+   chip, where the core's six voices play them.
+4. Music (`MUS/`, `MUM/`, `MUL/`): the 68000 feeds the track from its file into the cart's 512 KB SRAM chip a piece at
+   a time while the game runs; the core plays from there.
+5. Movies (`ROQ/`): the file comes into the cart's memory in 32 KB pieces ahead of the picture; the SH2s decode it; its
+   sound is inside the file and plays through the 32X.
+6. Saves: `OPENLARA.SAV` is made beforehand at its full size; a save rewrites 4 KB of it in place and reads it back.
+   Nothing is created or grown on the card.
+
+Every round with what was measured: [OpenLaraCD32X/SD.md](OpenLaraCD32X/SD.md). The method itself:
+[MicroNut99/SDCard-DeepStorage](https://github.com/MicroNut99/SDCard-DeepStorage). The notes below are the branch's
+history, then `main`'s page.
+
 > **Branch `sdcard` (25 Dec 2026): OpenLara32X_SDFX - the game from a flash cart's SD card.**
 > On the **Mega EverDrive PRO** with **no Sega CD**: the levels, pictures and movies load from the card, the saves go
 > to a file on it, and the music is streamed from the card through a sound core in the cart's FPGA (stereo, 44,100 Hz,
@@ -12,14 +61,15 @@
 > them at 6,000-8,000 Hz); each level's sounds are a `<LEVEL>.SFX` on the card. It runs on the console (27 Dec 2026).
 > **V7 (27 Dec 2026): Core Design's logo movie at the start, then the menu**; every story movie seen starting at its
 > place and ending on A, B, C or Start; the GBA demo's "alpha demo" page after City of Vilcabamba is gone (Lost Valley
-> follows). In the ares emulator only so far.
+> follows). On the console: in V10, which runs (the owner, 28 Dec 2026).
 > **V8 (27 Dec 2026): the card's folder in folders** - `PKD/`, `SFX/`, `MUS/`, `ROQ/`, `RAW/`; the `.32x`, `mega-pro.rbf`
-> and `OPENLARA.SAV` beside them (the PRO). In the ares emulator only so far.
+> and `OPENLARA.SAV` beside them (the PRO). On the console: in V10, which runs (the owner, 28 Dec 2026).
 > **V9 (27 Dec 2026): the music at three qualities** - Sound > Music: Off, Low, Medium, High; the same tracks in `MUS/`,
-> `MUM/` (22,050 Hz) and `MUL/` (22,050 Hz, 4-bit), the same sound core. In the ares emulator only so far.
+> `MUM/` (22,050 Hz) and `MUL/` (22,050 Hz, 4-bit), the same sound core. On the console: in V10, which runs (the owner, 28 Dec 2026).
 > **V10 (27 Dec 2026): the movies' sound fixed** - ffmpeg 4.4.2 wrote the RoQ sound at twice the original's level,
 > clipped ("scratchy"); `tools/roq_snd.c` encodes it again from the game's movies and `tools/make_fmv.sh` now uses it.
 > Movies made with the older script (the CD version's too) have the fault: run `tools/fix_fmv_sound.sh` on them.
+> **V10 runs on the console (the owner, 28 Dec 2026).**
 > This branch is OpenLara CD32X **v1.8** (the disc build, `OpenLaraCD32X/build.sh`; its notes:
 > [docs/README_v1.8.md](docs/README_v1.8.md), [docs/OPENLARA_CD32X_RELEASE.md](docs/OPENLARA_CD32X_RELEASE.md)) with the
 > SD builds beside it (`OpenLaraCD32X/build_sd.sh`). The engine patch: [engine/](engine/README.md). The text below is
