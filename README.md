@@ -17,6 +17,9 @@
 > and `OPENLARA.SAV` beside them (the PRO). In the ares emulator only so far.
 > **V9 (27 Dec 2026): the music at three qualities** - Sound > Music: Off, Low, Medium, High; the same tracks in `MUS/`,
 > `MUM/` (22,050 Hz) and `MUL/` (22,050 Hz, 4-bit), the same sound core. In the ares emulator only so far.
+> **V10 (27 Dec 2026): the movies' sound fixed** - ffmpeg 4.4.2 wrote the RoQ sound at twice the original's level,
+> clipped ("scratchy"); `tools/roq_snd.c` encodes it again from the game's movies and `tools/make_fmv.sh` now uses it.
+> Movies made with the older script (the CD version's too) have the fault: run `tools/fix_fmv_sound.sh` on them.
 > This branch is OpenLara CD32X **v1.8** (the disc build, `OpenLaraCD32X/build.sh`; its notes:
 > [docs/README_v1.8.md](docs/README_v1.8.md), [docs/OPENLARA_CD32X_RELEASE.md](docs/OPENLARA_CD32X_RELEASE.md)) with the
 > SD builds beside it (`OpenLaraCD32X/build_sd.sh`). The engine patch: [engine/](engine/README.md). The text below is

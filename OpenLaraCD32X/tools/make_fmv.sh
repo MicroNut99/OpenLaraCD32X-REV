@@ -12,11 +12,17 @@ set -e
 SRC="$1"; OUT="${2:-fmv}"
 [ -d "$SRC" ] || { echo "usage: bash tools/make_fmv.sh <FMV folder with *.RPL> [out folder]"; exit 1; }
 mkdir -p "$OUT"
+T=$(mktemp -d); cc -O2 -o "$T/roq_snd" "$(dirname "$0")/roq_snd.c" -lm
 for f in "$SRC"/*.RPL "$SRC"/*.rpl; do
   [ -f "$f" ] || continue
   n=$(basename "${f%.*}" | tr a-z A-Z)
   echo "==> $n"
   ffmpeg -v error -y -i "$f" -vf "scale=288:108:flags=lanczos,pad=288:112:0:2" -r 15 \
          -c:v roqvideo -c:a roq_dpcm -ar 22050 -ac 1 "$OUT/$n.ROQ"
+  # V10 (27 Dec 2026): the sound encoded again by tools/roq_snd.c - ffmpeg 4.4.2 wrote it at twice the original's
+  # level, clipped (the owner: "the audio from a video is scratchy"); ffmpeg 6.1.1 does not.  Not left to the version
+  ffmpeg -v error -y -i "$f" -vn -ar 22050 -ac 1 -f s16le "$T/s.raw"
+  "$T/roq_snd" fix "$OUT/$n.ROQ" "$T/s.raw" "$T/f.ROQ" | sed 's|.*: ||' && mv "$T/f.ROQ" "$OUT/$n.ROQ"
 done
+rm -rf "$T"
 ls -l "$OUT"/*.ROQ

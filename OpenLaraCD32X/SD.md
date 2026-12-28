@@ -57,6 +57,24 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
 
+## The movies' sound (V10, 27 Dec 2026)
+
+The owner: "Sometimes... the audio from a video is scratchy" - the CORE video. Put beside the PC game's movie
+(`FMV/CORE.RPL`: 8-bit PCM), the sound in `CORE.ROQ` was at 2.05 times its level and cut off flat at the 16-bit limit
+(1,382 samples); the error was larger than the signal. All 11 movies were so (1.91 to 2.13 times), since they were
+first made, on the CD version's disc too. The player was not at fault: ares' output matched the file. The cause is
+ffmpeg's `roq_dpcm` encoder in 4.4.2 (the build PC's): the same command gives the shipped file byte for byte there, and
+a file 41 dB from the original with ffmpeg 6.1.1.
+
+- `tools/roq_snd.c`: `check <ROQ> <sound.raw>` says a movie's level and error against the original; `fix` encodes every
+  sound chunk again from the original (the decoder's own arithmetic, the nearest step each sample, each chunk's first
+  predictor the encoder's own), every chunk at its size - the pictures, the layout and the file's length do not change.
+- `tools/fix_fmv_sound.sh <FMV folder> <ROQ folder> <out>` does that for a folder of movies; `tools/make_fmv.sh` now
+  runs `roq_snd fix` after ffmpeg, so new movies do not depend on ffmpeg's version.
+- After: level 1.00 in all 11, the error 35 dB (CAFE) to 54 dB (PYRAMID) under the signal. The movies play at the
+  original's level, half of what they were. In ares: CORE and CAFE play with the new sound, no RV read. Not on the
+  console yet.
+
 ## The music at three qualities (V9, 27 Dec 2026)
 
 The owner: "Giving the player a choice of audio quality vs fps performance", "Music: Low / Medium or High" - as
