@@ -92,4 +92,8 @@ if [ "$SDCART" != X ]; then
   fi
 fi
 cp "$HERE/sd/CREDITS.TXT" "$OUT/CREDITS.TXT"      # (V9: who made what, for the player)
+# the player's readme (the owner, 28 Dec 2026: "copy the readme to the game folder PLAYERS_README.md") with this build's
+# name, and sd/sdfolder/'s note in each folder
+[ "$SDCART" != X ] && sed -e "s/@VERSION@/$VERSION/" -e "s/@ROM@/$RNAME.32x/g" "$HERE/PLAYERS_README.md" > "$OUT/PLAYERS_README.md"   # (the PRO's: the X series has its own folder)
+for d in PKD SFX ROQ RAW MUS MUM MUL; do [ -d "$OUT/$d" ] && cp "$HERE/sd/sdfolder/$d/README.TXT" "$OUT/$d/README.TXT"; done
 echo "==> done: $OUT  ($(du -sh "$OUT" | cut -f1)).  Copy the folder to the SD card's root, start $RNAME.32x"
