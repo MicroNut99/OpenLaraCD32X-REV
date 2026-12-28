@@ -82,5 +82,13 @@ if [ "$SDCART" != X ]; then
   mv "$OUT"/*.PKD "$OUT/PKD/"; mv "$OUT"/*.SFX "$OUT/SFX/" 2>/dev/null || true
   mv "$OUT"/*.ROQ "$OUT/ROQ/" 2>/dev/null || true; mv "$OUT"/IMAGE*.RAW "$OUT/RAW/" 2>/dev/null || true
   mv "$OUT"/MUS[0-9][0-9].BIN "$OUT/MUS/" 2>/dev/null || true
+  # V9: the same tracks twice more - MUM/ medium (8-bit, 22,050 Hz) and MUL/ low (4-bit, 22,050 Hz); Sound > Music
+  # offers the sets on the card (sd/ol_sd.c c_sets).  MUSSETS=0 leaves them out
+  rm -rf "$OUT/MUM" "$OUT/MUL"
+  if [ "${MUSSETS:-1}" != 0 ]; then
+    python3 "$HERE/tools/ol_sd_music.py" "$HERE/music_map.txt" "$HERE/soundtrack_wav" "$OUT/MUM" --22k | tail -1
+    python3 "$HERE/tools/ol_sd_music.py" "$HERE/music_map.txt" "$HERE/soundtrack_wav" "$OUT/MUL" --22k --4bit | tail -1
+    echo "    the music sets: MUS/ $(du -sm "$OUT/MUS" | cut -f1) MB, MUM/ $(du -sm "$OUT/MUM" | cut -f1) MB, MUL/ $(du -sm "$OUT/MUL" | cut -f1) MB"
+  fi
 fi
 echo "==> done: $OUT  ($(du -sh "$OUT" | cut -f1)).  Copy the folder to the SD card's root, start $RNAME.32x"

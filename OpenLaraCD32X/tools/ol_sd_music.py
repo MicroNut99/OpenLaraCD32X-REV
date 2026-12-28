@@ -41,6 +41,11 @@ def main():
             sys.exit('*** %s: %d Hz (44,100 or 22,050 wanted)' % (hits[0], rate))
         nibs, cut = [], ''
         per = 1 if len(sides) == 2 else 2           # frames a byte
+        if HALF and rate == 44100:                  # V9, --22k: a 95-tap windowed-sinc low-pass at 10 kHz, every other sample
+            h = np.sinc(2 * 10000 / 44100 * n) * np.hamming(95)
+            h /= h.sum()
+            sides = [np.convolve(y, h, mode='same')[::2] for y in sides]
+            rate = 22050
         for y in sides:
             y = np.clip(np.round(y), -32768, 32767).astype('<i2')
             frames = len(y)
@@ -65,5 +70,6 @@ def main():
     print('    %d tracks' % made)
 
 FOUR = '--4bit' in sys.argv            # V4's files (IMA, 4 bits a sample: kit 6)
-sys.argv = [a for a in sys.argv if a != '--4bit']
+HALF = '--22k' in sys.argv             # V9: 44,100 Hz tracks at 22,050 Hz (the medium and low sets: MUM/, MUL/)
+sys.argv = [a for a in sys.argv if a not in ('--4bit', '--22k')]
 main()

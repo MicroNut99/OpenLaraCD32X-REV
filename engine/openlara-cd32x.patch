@@ -77,8 +77,8 @@ diff -ruN a/src/fixed/camera.h b/src/fixed/camera.h
  
  void Camera::toCombat()
 diff -ruN a/src/fixed/common.h b/src/fixed/common.h
---- a/src/fixed/common.h	2026-12-27 09:30:23.402730269 -0800
-+++ b/src/fixed/common.h	2026-12-27 09:30:23.555217357 -0800
+--- a/src/fixed/common.h	2026-12-25 01:04:28.510651522 -0800
++++ b/src/fixed/common.h	2026-12-27 16:58:10.832946871 -0800
 @@ -444,7 +444,11 @@
  #define MAX_MESHES          512
  #define MAX_STATIC_MESHES   50
@@ -142,7 +142,15 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  
      uint16 lastInput;
      int8 healthTimer;
-@@ -2479,6 +2494,29 @@
+@@ -1754,6 +1769,7 @@
+     uint8 video_gamma:5;
+     uint8 video_fps:1;
+     uint8 video_vsync:1;
++    uint8 audio_musq:2;     // CD32X SD V9: the SD card's music set - 0 high (MUS/), 1 medium (MUM/), 2 low (MUL/)
+ };
+ 
+ #define FD_SET_END(x,end)   ((x) |= ((end) << 15))
+@@ -2479,6 +2495,29 @@
      , STR_TR3_CITY
      , STR_TR3_CHAMBER
      , STR_TR3_STPAUL
@@ -172,7 +180,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  
      , STR_MAX
  };
-@@ -2862,8 +2900,23 @@
+@@ -2862,8 +2901,23 @@
  bool useKey(ItemObj* item, ItemObj* lara);
  bool usePickup(ItemObj* item);
  
@@ -196,7 +204,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  bool gameSave();
  bool gameLoad();
  
-@@ -2893,6 +2946,9 @@
+@@ -2893,6 +2947,9 @@
  bool osSaveSettings();
  bool osLoadSettings();
  bool osCheckSave();
@@ -2042,7 +2050,7 @@ diff -ruN a/src/fixed/fmt/pkd.h b/src/fixed/fmt/pkd.h
      memcpy(cameras, level.cameras, level.camerasCount * sizeof(FixedCamera));
 diff -ruN a/src/fixed/game.h b/src/fixed/game.h
 --- a/src/fixed/game.h	2026-12-25 01:04:28.511520178 -0800
-+++ b/src/fixed/game.h	2026-12-27 14:42:42.995508862 -0800
++++ b/src/fixed/game.h	2026-12-27 16:58:26.535898990 -0800
 @@ -14,14 +14,25 @@
  
  void nextLevel(LevelID next)
@@ -2138,7 +2146,15 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
      {
          ptr = item->load(ptr);
  
-@@ -139,7 +185,13 @@
+@@ -94,6 +140,7 @@
+     gSettings.controls_swap = 0;
+     gSettings.audio_sfx = 1;
+     gSettings.audio_music = 1;
++    gSettings.audio_musq = 0;       // CD32X SD V9: the high set
+     gSettings.video_gamma = 0;
+     gSettings.video_fps = 1;
+     gSettings.video_vsync = 0;
+@@ -139,7 +186,13 @@
  
      gCurTrack = -1;
  
@@ -2152,7 +2168,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
  
      // prepare rooms
      for (int32 i = 0; i < level.roomsCount; i++)
-@@ -191,6 +243,10 @@
+@@ -191,6 +244,10 @@
              item->init(rooms + info->roomIndex);
          }
  
@@ -2163,7 +2179,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
          if (isCutsceneLevel())
          {
              gCinematicCamera.initCinematic();
-@@ -244,13 +300,18 @@
+@@ -244,13 +301,18 @@
  
  void updateItems()
  {
@@ -2184,7 +2200,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
  
      if (isCutsceneLevel())
      {
-@@ -304,12 +365,44 @@
+@@ -304,12 +366,44 @@
          updateLevel(frames);
      }
  
@@ -2231,8 +2247,8 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
              startLevel(gLevelID);
          }
 diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
---- a/src/fixed/inventory.h	2026-12-27 09:30:23.403802266 -0800
-+++ b/src/fixed/inventory.h	2026-12-27 09:30:23.555661115 -0800
+--- a/src/fixed/inventory.h	2026-12-25 01:04:28.511520178 -0800
++++ b/src/fixed/inventory.h	2026-12-27 16:58:10.833690601 -0800
 @@ -204,7 +204,8 @@
          OPT_BAR,
          OPT_SWITCH,
@@ -2363,7 +2379,45 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
      }
  
      void onSound()
-@@ -1234,6 +1306,9 @@
+@@ -948,6 +1020,37 @@
+             osSaveSettings();
+         }
+ 
++    #if defined(CD32X_SD) && !defined(CD32X_SDX)
++        /* V9 (the owner, 27 Dec 2026: "Music: Low / Medium or High"): Off, Low, Medium, High - the SD card's music
++           sets (sound.cpp sndSets); the value 0 off, 1 low, 2 medium, 3 high */
++        if ((optionIndex == OPT_ID_MUSIC) && (opt.type == OPT_VALUE))
++        {
++            extern int32 sndSets();
++            extern void sndSetChanged();
++            int32 sets = sndSets();
++            int32 dir = lara->isKeyHit(IN_RIGHT) ? 1 : lara->isKeyHit(IN_LEFT) ? -1 : 0;
++            int32 v = opt.value;
++            while (dir)
++            {
++                v += dir;
++                if (v < 0 || v > 3) { v = opt.value; break; }
++                if (v == 0 || ((sets >> (3 - v)) & 1)) break;
++            }
++            if (v != opt.value)
++            {
++                opt.value = v;
++                gSettings.audio_music = (v != 0);
++                if (v)
++                {
++                    bool other = gSettings.audio_musq != uint32(3 - v);
++                    gSettings.audio_musq = 3 - v;
++                    if (other) sndSetChanged();
++                }
++                osSaveSettings();
++            }
++            return;
++        }
++    #endif
+         if ((optionIndex == OPT_ID_MUSIC) && (gSettings.audio_music != opt.value))
+         {
+             gSettings.audio_music = opt.value;
+@@ -1234,6 +1337,9 @@
  
      void initOptions()
      {
@@ -2373,7 +2427,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
          optionsCount = 0;
          optionIndex = 0;
          optionsWidth = 216;
-@@ -1247,15 +1322,108 @@
+@@ -1247,15 +1353,108 @@
              {
                  if (passportPage == PASSPORT_PAGE_LOAD_GAME)
                  {
@@ -2465,7 +2519,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
                          optionIndex = optionsCount - 1;
                      }
 +                #endif
-                 }
++                }
 +            #ifdef CD32X
 +                else if (passportPage == PASSPORT_PAGE_SAVE_GAME && gLevelID != LVL_TR1_GYM)
 +                {
@@ -2477,12 +2531,12 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
 +                        OPTION_SLOT(CD32X_SLOT_BASE + i);
 +                    }
 +                    optionIndex = (sel >= 0) ? sel : 0;
-+                }
+                 }
 +            #endif
                  break;
              }
              case SLOT_DETAIL:
-@@ -1263,6 +1431,13 @@
+@@ -1263,12 +1462,31 @@
                  OPTION_BAR(STR_OPT_DETAIL_GAMMA, gSettings.video_gamma << 4);
                  OPTION_SWITCH(STR_OPT_DETAIL_FPS, gSettings.video_fps);
                  OPTION_SWITCH(STR_OPT_DETAIL_VSYNC, gSettings.video_vsync);
@@ -2496,7 +2550,25 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
                  break;
              }
              case SLOT_SOUND:
-@@ -1306,6 +1481,19 @@
+             {
+                 OPTION_SWITCH(STR_OPT_SOUND_SFX, gSettings.audio_sfx);
++            #if defined(CD32X_SD) && !defined(CD32X_SDX)
++                {
++                    extern int32 sndSets();
++                    if (sndSets()) {                /* V9: Off, Low, Medium, High */
++                        optionsHeight += 18;
++                        OPTION(OPT_VALUE, STR_OPT_SOUND_MUSIC, gSettings.audio_music ? 3 - gSettings.audio_musq : 0);
++                    } else {
++                        OPTION_SWITCH(STR_OPT_SOUND_MUSIC, gSettings.audio_music);
++                    }
++                }
++            #else
+                 OPTION_SWITCH(STR_OPT_SOUND_MUSIC, gSettings.audio_music);
++            #endif
+                 break;
+             }
+             case SLOT_CONTROLS:
+@@ -1306,6 +1524,19 @@
  
          int32 w = optionsWidth;
          int32 h = optionsHeight;
@@ -2516,7 +2588,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
          int32 y = (FRAME_HEIGHT - h) / 2 - 12;
  
          renderFill((FRAME_WIDTH - w) / 2 + 1, y + 1, w - 2, h - 2, 25, 2);
-@@ -1315,7 +1503,7 @@
+@@ -1315,7 +1546,7 @@
          h = 18;
          y += 2;
  
@@ -2525,7 +2597,19 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
          {
              const Option &opt = options[i];
  
-@@ -1361,6 +1549,25 @@
+@@ -1353,6 +1584,11 @@
+ 
+                 case OPT_VALUE:
+                 {
++                #if defined(CD32X_SD) && !defined(CD32X_SDX)
++                    static const char* const qn[4] = { "Off", "Low", "Medium", "High" };   /* V9: Sound > Music */
++                    drawText(-FRAME_WIDTH / 2 - 8, y + 16, STR[opt.str], TEXT_ALIGN_RIGHT);
++                    drawText(44, y + 16, qn[opt.value & 3], TEXT_ALIGN_CENTER);
++                #endif
+                     break;
+                 }
+ 
+@@ -1361,6 +1597,25 @@
                      drawText(0, y + 16, STR[opt.str], TEXT_ALIGN_CENTER);
                      break;
                  }
@@ -10106,9 +10190,9 @@ diff -ruN a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 +        sfxPush(SFX_OP_STOPALL << 30);
 +}
 diff -ruN a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
---- a/src/platform/32x/sound.cpp	2026-12-27 09:30:23.551616264 -0800
-+++ b/src/platform/32x/sound.cpp	2026-12-27 09:30:23.557345252 -0800
-@@ -1,5 +1,396 @@
+--- a/src/platform/32x/sound.cpp	2026-12-25 01:04:28.526635503 -0800
++++ b/src/platform/32x/sound.cpp	2026-12-27 16:58:10.833366227 -0800
+@@ -1,5 +1,432 @@
  #include "common.h"
  
 +#ifdef CD32X
@@ -10199,8 +10283,32 @@ diff -ruN a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
 +        ahead += v & 0xFFFF;
 +    }
 +}
++/* V9: the music sets on the card (sd/ol_sd.c c_sets: bit 0 high, 1 medium, 2 low), asked once; 0 without the core */
++int32 sndSets()
++{
++    static int32 sets = -1;
++    if (sets < 0)
++    {
++        sets = 0;
++        if (fxThere())
++        {
++            MARS_SYS_COMM2 = 0x3FFE;
++            *(volatile uint16 *)0x2000402C = 0;
++            MARS_SYS_COMM0 = SND_CMD_PLAY;
++            for (int32 n = 0; n < 4000000 && MARS_SYS_COMM0 != 0; n++)
++                for (volatile int32 k = 0; k < 64; k++) {}
++            uint16 v = *(volatile uint16 *)0x2000402C;
++            if ((v & 0xFF00) == 0x4D00) sets = v & 7;
++        }
++    }
++    if (sets && !((sets >> gSettings.audio_musq) & 1))     /* (the saved choice is not on this card: the best there) */
++        gSettings.audio_musq = (sets & 1) ? 0 : (sets & 2) ? 1 : 2;
++    return sets;
++}
++
 +static bool sndStart(uint16 t, bool now)
 +{
++    t = (uint16)((t & 0xFCFF) | (sndSets() ? gSettings.audio_musq << 8 : 0));      /* V9: the set, bits 9-8 */
 +    MARS_SYS_COMM2 = (uint16)((t & 0xBFFF) | (now ? 0x4000 : 0));
 +    *(volatile uint16 *)0x2000402C = 0xFFFF;
 +    *(volatile uint32 *)0x20004028 = 0;
@@ -10437,6 +10545,18 @@ diff -ruN a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
 +}
 +#endif
 +
++#ifdef SD_CORE
++void sndSetChanged()                /* V9: Sound > Music picked another set - the track from its start in that one */
++{
++    if (sndStrm)
++    {
++        uint16 t = sndStrmT;
++        sndSdStop();
++        sndStart(t, true);
++    }
++}
++#endif
++
 +void sndForgetTrack()               /* FMV-1: a movie stopped the music - the engine restarts it */
 +{
 +    sndTrack = 0;
@@ -10505,7 +10625,7 @@ diff -ruN a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
  void sndInit()
  {
      // TODO
-@@ -49,3 +440,5 @@
+@@ -49,3 +476,5 @@
  {
      // TODO
  }

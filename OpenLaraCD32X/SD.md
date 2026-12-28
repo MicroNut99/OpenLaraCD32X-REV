@@ -57,6 +57,25 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
 
+## The music at three qualities (V9, 27 Dec 2026)
+
+The owner: "Giving the player a choice of audio quality vs fps performance", "Music: Low / Medium or High" - as
+DOOM32X_SDFX V22. No new core: kit 7 plays all three. Sound > Music steps Off, Low, Medium, High (it was On / Off);
+the three are sets of the same tracks on the card: `MUS/` (as made: 8-bit, the source's rate), `MUM/` (8-bit, a
+44,100 Hz track at 22,050 Hz: half the data), `MUL/` (4-bit at 22,050 Hz: a quarter). `tools/ol_sd_music.py --22k`
+(a 95-tap low-pass at 10 kHz, every other sample), `--22k --4bit`; `build_sd.sh` makes both (`MUSSETS=0`: not).
+
+- `sd/ol_sd.c`: command 45 with COMM2 = 0x3FFE asks which sets are on the card (`c_sets`: one of `MUS02-09.BIN` in
+  each folder; COMM12 = 0x4D00 + bit 0 high, 1 medium, 2 low); a track's set is bits 9-8 of its COMM2.
+- `sound.cpp`: `sndSets()` asks once; `sndStart` adds the set (`gSettings.audio_musq`, two spare bits of the saved
+  settings: 0 high, an older save's value); `sndSetChanged()` starts the playing track again in the new set.
+- `inventory.h`: the Music row is an `OPT_VALUE` (0 Off, 1 Low, 2 Medium, 3 High) when the card has a set, the old
+  switch when it has none; a set not on the card is stepped over.
+- In ares, at the title: the row stepped through all four, each set from its own folder, no RV read; the stream's
+  cost under the frame counter 30, 16 and 7 ms a second (test tones as tracks); with `MUM/` off the card Medium was
+  not offered, with only `MUS/` the row is Off / High. Not tried: the change during a level, the choice over a
+  power-off. Not on the console yet.
+
 ## The card's folder in folders (V8, 27 Dec 2026)
 
 The owner: "move the files using their file extensions, to thier respective three letter folder names. Except music
@@ -199,7 +218,7 @@ Banks 28-31 are never used.
 | | |
 |---|---|
 | `build_sd.sh` | the build (applies `openlara-sd.patch` once; everything in it is behind `SD=1`) |
-| `openlara-sd.patch` | the engine's changes: `fixed/game.h`, `fixed/draw.h`, `main.cpp`, `sound.cpp`, `fmv.inc`, `sfx.inc`, `crt0.s`, `Makefile`, `src-md/crt0.s`, `src-md/main.c`, `src-md/Makefile` |
+| `openlara-sd.patch` | the engine's changes: `fixed/game.h`, `fixed/common.h`, `fixed/inventory.h`, `fixed/draw.h`, `main.cpp`, `sound.cpp`, `fmv.inc`, `sfx.inc`, `crt0.s`, `Makefile`, `src-md/crt0.s`, `src-md/main.c`, `src-md/Makefile` |
 | `sd/ol_sd.c` | the 68000's answers (the PRO; the X series under `OLSDX`) |
 | `sd/ol_x7.h` | the X series' card: SPI, the sector stream, FAT32 |
 | `sd/sdfx.h` | the sound core's commands |

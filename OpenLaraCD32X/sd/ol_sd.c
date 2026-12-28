@@ -79,7 +79,7 @@ static char d_pkd[8] SD_DATA = "PKD/";
 static char d_sfx[8] SD_DATA = "SFX/";
 static char d_movies[8] SD_DATA = "ROQ/";
 static char d_pics[8] SD_DATA = "RAW/";
-static char d_music[8] SD_DATA = "MUS/";
+static char d_music[8] SD_DATA = "MUS/";       /* V9: "MUS/" high, "MUM/" medium, "MUL/" low - the letter set by c_music */
 static char d_none[2] SD_DATA = { 0, 1 };
 static const char *f_sub = d_none;      /* the folder of the file f_name named last */
 #ifdef OLSDX
@@ -126,6 +126,7 @@ static const char *f_name(uint16_t f, uint16_t *pslot) SD_ATTR;
 static void c_open(void) SD_ATTR;
 static void c_chunk(void) SD_ATTR;
 static void c_music(void) SD_ATTR;
+static void c_sets(void) SD_ATTR;
 static void c_piece(uint16_t write) SD_ATTR;
 void ol_cmd(uint16_t c) SD_ATTR;
 
@@ -544,16 +545,50 @@ static void c_next(void)
     COMM8L = ((uint32_t)d << 16) | n;
 }
 
+/* V9 (27 Dec 2026, the owner: the music at three qualities, as DOOM32X_SDFX V22): the same tracks in MUS/ (as made),
+   MUM/ (8-bit, 22,050 Hz) and MUL/ (4-bit, 22,050 Hz).  COMM2 = 0x3FFE asks which are on the card: COMM12 = 0x4D00 +
+   bit 0 MUS/, bit 1 MUM/, bit 2 MUL/ - a set is there when one of its MUS02-09.BIN is */
+static char q_path[48] SD_DATA = { 1 };     /* (not m_path: that is the playing track's, opened again for its pieces) */
+static void c_sets(void)
+{
+    uint16_t sr, q, t, mask = 0;
+    uint32_t size;
+    ol_park();
+    RV_ON(sr);
+    if (!ed_init()) {
+        if (ol_open) {
+            ed_cmd(0xCE);
+            (void)ed_status();
+            ol_open = 0;
+        }
+        for (q = 0; q < 3; q++) {
+            d_music[2] = q == 0 ? 'S' : q == 1 ? 'M' : 'L';
+            n_mus[3] = '0';
+            for (t = 2; t < 10; t++) {
+                n_mus[4] = (char)('0' + t);
+                name_to(q_path, d_music, n_mus);
+                size = 0;
+                if (!ed_finfo(q_path, &size) && size) { mask |= (uint16_t)(1 << q); break; }
+            }
+        }
+    }
+    RV_OFF(sr);
+    ol_unpark();
+    COMM12 = 0x4D00 | mask;
+}
+
 static void c_music(void)
 {
-    uint16_t sr, t = COMM2 & 0x3FFF, now = COMM2 & 0x4000, once = COMM2 & 0x8000;
+    uint16_t sr, t = COMM2 & 0xFF, q = (COMM2 >> 8) & 3, now = COMM2 & 0x4000, once = COMM2 & 0x8000;
     uint32_t got = 0, n, want = now ? 0x60000UL : 0x10000UL;
     uint8_t h[8];
     int r;
 
     ms_on = 0;
     COMM8L = 0;
+    if ((COMM2 & 0x3FFF) == 0x3FFE) { c_sets(); return; }
     if (t > 99) { COMM12 = 0x400; return; }
+    d_music[2] = q == 1 ? 'M' : q == 2 ? 'L' : 'S';         /* the set: bits 9-8 of the track */
     {
         uint16_t t10 = tens(t);
         n_mus[3] = (char)('0' + t10);
