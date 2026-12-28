@@ -289,15 +289,23 @@ The version is in the file `VERSION` and is shown small in the corner of the loa
 | 1.4 | Cut-scenes in the passport, with their voices from the game CD (and fixed: shorter cut-scenes ended at once, a cut-scene could jump to the next level instead of the menu). The game's movies: RoQ player with PWM sound, four movies in the passport. Lara's double, sound effects quieter with distance. |
 
 ## Credits
-- **OpenLara** – XProger and contributors: https://github.com/XProger/OpenLara
+- **OpenLara** – Timur "XProger" Gagiev and contributors: https://github.com/XProger/OpenLara (BSD 2-Clause,
+  `licenses/OpenLara-LICENSE`). The fixed-point engine this port runs (`src/fixed`, made for the GBA, the 3DO and the
+  32X) and its original 32X platform code are his too
 - **Doom 32X: Resurrection** – Victor Luchits (viciious): the RoQ movie decoder (`roq_read.c`,
   `roq.h`, MIT) and the way its player feeds the PWM; it is also how we knew the 32X can play FMV
 - **RoQ decoder** – Dr. Tim Ferguson (2001)
 - **Sega CD / 32X boot and command framework** – from the Kobo Deluxe CD32X project, built on
   Chilly Willy's Sega CD and 32X examples and toolchain – the CD32X loader started as its CD-boot loader
 - **4MB 32X RAM cart** Victor Luchits, Joseph Fenton, Leo Oliveira, Tiido priimägi and Eric Witt. 
-- OpenLara port – MicroNut99
-- **Tomb Raider** – Core Design / Eidos (now Crystal Dynamics / Embracer). Tomb Raider is their
+- **Mega EverDrive PRO** (the SD card builds) – krikzz: the cart, its SD card commands and its FPGA mapper (`map_ssf`,
+  MIT, https://github.com/krikzz/mega-ed-pub); the sound core (`OpenLaraCD32X/fpga`) is built around that mapper
+- **Sega CD BIOS research** – DarkMorford (`scd-bios-disassembly`) and drojaazu (`megadev`): the v1.8 CD loading changes
+- **ares** – Near and the ares team, in the [ares_android](https://github.com/MicroNut99/ares_android) build, for every test run
+- OpenLara port – MicroNut99; much of the code and the notes were written with Claude (Anthropic's AI)
+- The player's credits on the SD card: `OpenLaraCD32X/sd/CREDITS.TXT`
+- **Tomb Raider** (1996) – Core Design / Eidos (now Crystal Dynamics / Embracer); Lara Croft created by Toby Gard,
+  lead programmer Paul Douglas, music by Nathan McCree. Tomb Raider is their
   trademark; this project contains none of their data and is not affiliated with them.
 
 Licences: see `licenses/` and each upstream project's own licence.

@@ -91,4 +91,5 @@ if [ "$SDCART" != X ]; then
     echo "    the music sets: MUS/ $(du -sm "$OUT/MUS" | cut -f1) MB, MUM/ $(du -sm "$OUT/MUM" | cut -f1) MB, MUL/ $(du -sm "$OUT/MUL" | cut -f1) MB"
   fi
 fi
+cp "$HERE/sd/CREDITS.TXT" "$OUT/CREDITS.TXT"      # (V9: who made what, for the player)
 echo "==> done: $OUT  ($(du -sh "$OUT" | cut -f1)).  Copy the folder to the SD card's root, start $RNAME.32x"

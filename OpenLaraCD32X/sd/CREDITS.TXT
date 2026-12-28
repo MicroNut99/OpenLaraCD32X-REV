@@ -1,0 +1,49 @@
+OpenLara32X_SDFX - CREDITS
+==========================
+Almost everything you see and hear in this game was made by other people. This page names them.
+
+TOMB RAIDER
+  Tomb Raider (1996) was made by Core Design and published by Eidos Interactive.
+  Lara Croft was created by Toby Gard. Lead programmer: Paul Douglas. Music: Nathan McCree.
+  The game's full credits are its own pages: they play after the last level, The Great Pyramid.
+  Tomb Raider: Unfinished Business (1998) is Eidos' and Core Design's too.
+  Tomb Raider and Lara Croft are trademarks of their owners (today Crystal Dynamics / Embracer Group).
+  This project is not affiliated with them. The levels, sounds, music, movies and pictures on
+  this card come from your own copy of the game.
+
+THE ENGINE: OPENLARA
+  OpenLara, the open-source classic Tomb Raider engine, is by Timur "XProger" Gagiev and its
+  contributors.   https://github.com/XProger/OpenLara     http://xproger.info/projects/OpenLara/
+  Licence: BSD 2-Clause, Copyright (c) 2018 Timur "XProger" Gagiev.
+  The fixed-point version of the engine this game runs (made for the GBA, the 3DO and the
+  Sega 32X) and its original 32X port are XProger's as well. This game is built on them.
+
+THE MOVIES
+  The RoQ video decoder: Dr. Tim Ferguson (2001). RoQ is id Software's video format.
+  The 32X decoder files (roq_read.c, roq.h, MIT) and the way the player feeds the sound come
+  from Doom 32X: Resurrection - Victor Luchits (viciious).   https://github.com/viciious/d32xr
+
+THE SEGA SIDE
+  Chilly Willy (Joseph Fenton): the Sega MD / CD / 32X devkit and the start-up code this is built on.
+  The Sega CD / 32X boot and command framework comes from the Kobo Deluxe CD32X project.
+  The 4 MB 32X RAM cart the CD version was made for: Victor Luchits, Joseph Fenton,
+  Leo Oliveira, Tiido Priimagi and Eric Witt.
+  Sega CD BIOS research: DarkMorford (scd-bios-disassembly) and drojaazu (megadev).
+
+THE MEGA EVERDRIVE PRO
+  The cart, its SD card commands and its FPGA mapper (map_ssf, MIT) are krikzz's.
+  https://github.com/krikzz/mega-ed-pub
+  The sound core in mega-pro.rbf (the music stream and the six effect voices) is this project's,
+  built around krikzz's mapper.   https://github.com/MicroNut99/SDCard-DeepStorage
+
+TESTING
+  ares (Near and the ares team), in MicroNut99's ares_android build.
+  https://github.com/MicroNut99/ares_android
+
+THIS VERSION
+  MicroNut99: the project, the 32X + CD and SD card versions, the builds and the console tests.
+  Much of the code and the notes were written with Claude (Anthropic's AI).
+  https://github.com/MicroNut99/OpenLaraCD32X-REV (branch sdcard)
+
+If you made something used here and are not named, or are named wrongly, open an issue there
+and it will be put right.
