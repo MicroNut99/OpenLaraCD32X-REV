@@ -54,7 +54,7 @@ history, then `main`'s page.
 > 4-bit ADPCM). On the **X series** (X7): the same loading, the music from a disc in the Sega CD.
 > **State: V4 (PRO) runs on the console (25 Dec 2026, the owner's video: City of Vilcabamba played from the card with
 > its music, 10-16 frames a second, the music 15-18 ms a second of the game's time, no sample held; a save kept over a
-> power-off - the owner: "saves are great!"). X V2 (the Mega EverDrive X5 and X7, music from a Sega CD): the ares emulator only.** How it works, how to build it, what is on the card: [OpenLaraCD32X/SD.md](OpenLaraCD32X/SD.md).
+> power-off - the owner: "saves are great!"). The Mega EverDrive X5 and X7 (`OpenLara32X_SDFX_X5` / `_X7` V3, music from a Sega CD): the ares emulator only.** How it works, how to build it, what is on the card: [OpenLaraCD32X/SD.md](OpenLaraCD32X/SD.md).
 > **V5 (26 Dec 2026): the music at 8 bits a sample** (kit 7 of the sound core: 22 dB less noise than V4's 4 bits, twice
 > the data). **On the console 27 Dec 2026** (the owner's clip, the Caves): 9-14 frames a second, 34-39 ms a second for the
 > music (V4: 15-18), no sample held.

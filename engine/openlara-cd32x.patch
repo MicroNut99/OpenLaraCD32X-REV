@@ -5249,10 +5249,10 @@ index c06d4b3..2aa108a 100755
  
  #endif
 diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
-index bbc4d90..b57fe30 100755
+index bbc4d90..4c1f219 100755
 --- a/src/platform/32x/Makefile
 +++ b/src/platform/32x/Makefile
-@@ -28,8 +28,65 @@ LIBPATH = -L$(ROOTDIR)/sh-elf/lib -L$(ROOTDIR)/sh-elf/lib/gcc/sh-elf/$(CC_VER) -
+@@ -28,8 +28,66 @@ LIBPATH = -L$(ROOTDIR)/sh-elf/lib -L$(ROOTDIR)/sh-elf/lib/gcc/sh-elf/$(CC_VER) -
  INCPATH = -I. -I../../fixed -I$(ROOTDIR)/sh-elf/include -I$(ROOTDIR)/sh-elf/sh-elf/include
  
  SHCCFLAGS = -D__32X__ -m2 -mb -O2 -Wall -Wno-class-memaccess -g -c -fno-rtti -fno-exceptions -fomit-frame-pointer -fshort-enums -frandom-seed=0
@@ -5305,10 +5305,11 @@ index bbc4d90..b57fe30 100755
 +SHCCFLAGS += -DCD32X_SD
 +SDAS = --defsym CD32X_SD=1
 +SDMD = OLSD=1
-+# SD=X: the Mega EverDrive X series - the card by SPI, the music from a Sega CD (CD audio), no sound core
-+ifeq ($(SD),X)
++# SD=X5, SD=X7: the Mega EverDrive X series - the card by SPI, the music from a Sega CD (CD audio), no sound core.  The
++# two are one program; each reads its own folder on the card (OpenLara32X_SDFX_X5, OpenLara32X_SDFX_X7)
++ifneq ($(filter X5 X7,$(SD)),)
 +SHCCFLAGS += -DCD32X_SDX
-+SDMD += OLSDX=1
++SDMD += OLSDX=$(SD)
 +endif
 +endif
 +# REV: extra switches, e.g. make CD32X=1 EXTRA="-DCD32X_NO_FILL" (see 32x.h REV-1..4)
@@ -5319,7 +5320,7 @@ index bbc4d90..b57fe30 100755
  
  MDLDFLAGS = -T $(LDSCRIPTSDIR)/md.ld --oformat binary
  MDASFLAGS = -m68000 --register-prefix-optional
-@@ -69,13 +126,13 @@ $(TARGET).elf: $(OBJS)
+@@ -69,13 +127,13 @@ $(TARGET).elf: $(OBJS)
  	$(SHCC) $(SHLDFLAGS) $(OBJS) $(LIBS) -o $(TARGET).elf
  
  m68k.bin:
@@ -6856,10 +6857,10 @@ index 0000000..5274a96
 +}
 +
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
-index 42f1f7e..3d19161 100755
+index 42f1f7e..9d1fa64 100755
 --- a/src/platform/32x/main.cpp
 +++ b/src/platform/32x/main.cpp
-@@ -1,10 +1,347 @@
+@@ -1,10 +1,348 @@
  const void* TRACKS_IMA;
  const void* TITLE_SCR;
  
@@ -6894,6 +6895,7 @@ index 42f1f7e..3d19161 100755
 +void sndSdStop();                   /* sound.cpp */
 +void sndPump(uint16 state);
 +void sndLoadFeed();
++void sndForgetTrack();
 +static int32 gSdSlaveUp = 0;        /* SD-1: the slave has its command interrupt on (written and read past the cache) */
 +#endif
 +
@@ -7207,7 +7209,7 @@ index 42f1f7e..3d19161 100755
  volatile unsigned mars_frt_ovf_count = 0;
  
  extern "C" {
-@@ -24,8 +361,142 @@ int32 gFrameIndex = 0;
+@@ -24,8 +362,142 @@ int32 gFrameIndex = 0;
  int32 g_timer;
  int32 fps;
  
@@ -7350,7 +7352,7 @@ index 42f1f7e..3d19161 100755
      void *dst = (void*)&MARS_CRAM;
      memcpy(dst, palette, 256 * 2);
  }
-@@ -35,6 +506,374 @@ int32 osGetSystemTimeMS()
+@@ -35,6 +507,374 @@ int32 osGetSystemTimeMS()
      return int32((mars_pwdt_ovf_count << 8) | SH2_WDT_RTCNT);
  }
  
@@ -7725,7 +7727,7 @@ index 42f1f7e..3d19161 100755
  bool osSaveSettings()
  {
      return false;
-@@ -59,17 +898,42 @@ bool osLoadGame()
+@@ -59,17 +899,42 @@ bool osLoadGame()
  {
      return false;
  }
@@ -7768,7 +7770,7 @@ index 42f1f7e..3d19161 100755
      if (mask & SEGA_CTRL_UP)      keys |= IK_UP;
      if (mask & SEGA_CTRL_RIGHT)   keys |= IK_RIGHT;
      if (mask & SEGA_CTRL_DOWN)    keys |= IK_DOWN;
-@@ -89,16 +953,528 @@ const void* osLoadScreen(LevelID id)
+@@ -89,16 +954,534 @@ const void* osLoadScreen(LevelID id)
      return TITLE_SCR;
  }
  
@@ -8142,6 +8144,9 @@ index 42f1f7e..3d19161 100755
 +#else
 +            MARS_SYS_COMM2 = 0;                    /* music off - no CD data reads while */
 +            cdCmd(54);                             /* it plays */
++#ifdef CD32X_SDX
++            sndForgetTrack();                      /* X V3: stopped - a level with the same track must start it again */
++#endif
 +#endif
 +            splashBegin();
 +            CD_STATE(0x4F00 | id);
@@ -8249,6 +8254,9 @@ index 42f1f7e..3d19161 100755
 +#else
 +    MARS_SYS_COMM2 = 0;                            /* OL-4: music off - no CD data */
 +    cdCmd(54);                                     /*       reads while it plays */
++#ifdef CD32X_SDX
++    sndForgetTrack();                              /* X V3: stopped - a level with the same track must start it again */
++#endif
 +#endif
 +    gCartLevel = -1;                               /* PICS-1: the slot is overwritten from here */
 +    if (picForLevel(id))
@@ -8298,7 +8306,7 @@ index 42f1f7e..3d19161 100755
  }
  
  void pageFlip()
-@@ -107,10 +1483,126 @@ void pageFlip()
+@@ -107,10 +1490,126 @@ void pageFlip()
      MARS_VDP_FBCTL = pageIndex;
  }
  
@@ -8425,7 +8433,7 @@ index 42f1f7e..3d19161 100755
  
  extern "C" void pri_vbi_handler()
  {
-@@ -136,20 +1628,77 @@ extern "C" void secondary()
+@@ -136,20 +1635,77 @@ extern "C" void secondary()
  
      SH2_DMA_VCR1 = 66;  // set exception vector for DMA channel 1
      SH2_INT_IPRA = (SH2_INT_IPRA & 0xF0FF) | 0x0400;    // set DMA INT to priority 4
@@ -8503,7 +8511,7 @@ index 42f1f7e..3d19161 100755
          }
  
          MARS_SYS_COMM4 = 0;
-@@ -160,8 +1709,15 @@ extern "C" void sec_dma1_handler()
+@@ -160,8 +1716,15 @@ extern "C" void sec_dma1_handler()
  {
      SH2_DMA_CHCR1; // read TE
      SH2_DMA_CHCR1 = 0; // clear TE
@@ -8519,7 +8527,7 @@ index 42f1f7e..3d19161 100755
  int main()
  {
      while ((MARS_SYS_INTMSK & MARS_SH2_ACCESS_VDP) == 0);
-@@ -194,23 +1750,86 @@ int main()
+@@ -194,23 +1757,86 @@ int main()
      SH2_WDT_WTCSR_TCNT = 0xA53E;
  
      MARS_SYS_COMM4 = 0;
@@ -8606,7 +8614,7 @@ index 42f1f7e..3d19161 100755
          }
  
          if (vsyncRate == 50)
-@@ -221,12 +1840,58 @@ int main()
+@@ -221,12 +1847,58 @@ int main()
          frame >>= 1;
  
          int32 delta = frame - lastFrame;
@@ -8665,7 +8673,7 @@ index 42f1f7e..3d19161 100755
          updateInput();
  
          gameUpdate(delta);
-@@ -236,6 +1901,8 @@ int main()
+@@ -236,6 +1908,8 @@ int main()
          gameRender();
  
          pageFlip();
@@ -11145,7 +11153,7 @@ index 2512df5..dca71b3 100755
 +
 +#endif
 diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
-index b36fe66..73af0a0 100755
+index b36fe66..7cda85c 100755
 --- a/src/platform/32x/src-md/Makefile
 +++ b/src/platform/32x/src-md/Makefile
 @@ -27,6 +27,17 @@ RM = rm -f
@@ -11161,7 +11169,7 @@ index b36fe66..73af0a0 100755
 +ifdef OLSDX
 +# ... for the Mega EverDrive X series: the card by SPI (ol_x7.h), the music from a Sega CD (main.c InitCD, cd.s)
 +ASFLAGS += --defsym OLSDX=1
-+CCFLAGS += -DOLSDX
++CCFLAGS += -DOLSDX -DOLSD$(OLSDX)
 +endif
  
  all: $(TARGET).bin

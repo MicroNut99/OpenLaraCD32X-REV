@@ -814,7 +814,12 @@ static void c_piece(uint16_t write)
          OpenLara 32X): play track (bit 15: once), stop, the drive's status.  Disc track N = game track N: the
          OpenLara CD32X disc in the drive.  No Sega CD, or no disc: no music
      61 / 62  the saves: OPENLARA.SAV's own sectors, read and written in place - below */
-static char sd_folder[] SD_DATA = "/OpenLara32X_SDFX";
+/* the owner's names, 29 Dec 2026: a folder for each cart, so a card says which version is on it */
+#ifdef OLSDX5
+static char sd_folder[] SD_DATA = "/OpenLara32X_SDFX_X5";
+#else
+static char sd_folder[] SD_DATA = "/OpenLara32X_SDFX_X7";
+#endif
 extern uint16_t cd_ok;                  /* main.c: the Sega CD answered */
 #include "ol_x7.h"
 

@@ -8,7 +8,8 @@ the game runs. Built on the findings of SDCard-DeepStorage (`medpro/`, `doom32xs
 
 ```
 VERSION=V1 bash build_sd.sh             ->  sd_out/OpenLara32X_SDFX/      the Mega EverDrive PRO
-SDCART=X VERSION=V2 bash build_sd.sh    ->  sd_out_x/OpenLara32X_SDFX/    the Mega EverDrive X series, X5 and X7 (below)
+SDCART=X5 VERSION=V3 bash build_sd.sh   ->  sd_out_x5/OpenLara32X_SDFX_X5/  the Mega EverDrive X5 (below)
+SDCART=X7 VERSION=V3 bash build_sd.sh   ->  sd_out_x7/OpenLara32X_SDFX_X7/  the Mega EverDrive X7
 ```
 Copy the folder to the card's root.
 
@@ -268,7 +269,17 @@ Banks 28-31 are never used.
 The disc build (`build.sh`) is as before: with the patch applied it builds the same game (checked in ares: the EDCD
 launcher reaches the title).
 
-## The Mega EverDrive X series, X5 and X7 (`SDCART=X`)
+## The Mega EverDrive X series, X5 and X7 (`SDCART=X5`, `SDCART=X7`)
+
+**X5 V3 and X7 V3 (29 Dec 2026)**, the owner: "there should be two versions", "This is the name convention for the project. each is tied to
+a switch": `OpenLara32X_SDFX` is the PRO's, `OpenLara32X_SDFX_X5` and `OpenLara32X_SDFX_X7` the others'. The switch gives the
+`.32x`, the title picture, the ROM's name and **the folder the game opens on the card** (`sd/ol_sd.c` `sd_folder`) their cart's name; the
+program is otherwise one. X V2 was one build for both, in the PRO's folder name.
+- **The silent levels** (V11, above) were in X V2 too: Vilcabamba, Lost Valley and Qualopec had no music when reached from the level
+  before. The load stops the CD; now the engine is told so (`main.cpp` `sndForgetTrack`). In ares with test tones, the same buttons: X V2
+  silent from 50 s to 104 s, V3 with each level's track. The disc build (`build.sh`) has the same lines and is not changed.
+- In ares, both: the logo movie, the title, a new game, a save written to a FAT32 image and loaded after a fresh start.
+  **Not on the console yet.**
 
 These carts have no MCU for a game and no FPGA core a game can load. The same engine, the same commands; the 68000
 answers them another way (`sd/ol_sd.c` under `OLSDX`, `sd/ol_x7.h`). **One `.32x` for both carts**: it uses the game's own

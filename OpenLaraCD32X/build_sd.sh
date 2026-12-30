@@ -1,10 +1,12 @@
 #!/bin/bash
 # OpenLara32X_SDFX - the game from the Mega EverDrive PRO's SD card, no Sega CD and no boot stack:
 #   VERSION=V1 bash build_sd.sh        -> sd_out/OpenLara32X_SDFX/  (copy that folder to the root of the SD card)
-#   SDCART=X VERSION=V2 bash build_sd.sh -> sd_out_x/OpenLara32X_SDFX/  for the Mega EverDrive X series, X5 and X7 alike
-#                                         (4 MB of the cart is all it uses): the card by SPI (sd/ol_x7.h), the music as CD
-#                                         audio from a Sega CD with the music disc in it (tools/make_music_cd.py; the
-#                                         OpenLara CD32X disc does too); no sound core, no MUSnn.BIN
+#   SDCART=X5 VERSION=V3 bash build_sd.sh -> sd_out_x5/OpenLara32X_SDFX_X5/  for the Mega EverDrive X5
+#   SDCART=X7 VERSION=V3 bash build_sd.sh -> sd_out_x7/OpenLara32X_SDFX_X7/  for the Mega EverDrive X7
+#                                         the card by SPI (sd/ol_x7.h), the music as CD audio from a Sega CD with the music
+#                                         disc in it (tools/make_music_cd.py; the OpenLara CD32X disc does too); no sound
+#                                         core, no MUSnn.BIN.  The two are one program (4 MB of the cart is all it uses);
+#                                         each has its own name and its own folder on the card (the owner, 29 Dec 2026)
 #
 # The folder: OpenLara32X_SDFX_<VERSION>.32x (start this one from the EverDrive's menu), mega-pro.rbf (the sound
 # core: fpga/doomsfx kit 4, fpga/doomsfx4 here - RBF=<file>), the levels (*.PKD, with their sound
@@ -19,8 +21,9 @@ set -e -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 VERSION="${VERSION:-V1}"
 ENGINE="$HERE/OpenLara-src/src/platform/32x"
-SDCART="${SDCART:-PRO}"; case "$SDCART" in PRO|X) ;; *) echo "*** SDCART must be PRO or X"; exit 1;; esac; unset CART
-if [ "$SDCART" = X ]; then OUT="${OUT:-$HERE/sd_out_x}/OpenLara32X_SDFX"; SDV=X; ROMX="--x"; RNAME="OpenLara32X_SDFX_X_${VERSION}"; else OUT="${OUT:-$HERE/sd_out}/OpenLara32X_SDFX"; SDV=1; ROMX=""; RNAME="OpenLara32X_SDFX_${VERSION}"; fi
+SDCART="${SDCART:-PRO}"; XN=""; case "$SDCART" in PRO) ;; X5|X7) XN=$SDCART; SDCART=X;; *) echo "*** SDCART must be PRO, X5 or X7"; exit 1;; esac; unset CART
+FOLDER="OpenLara32X_SDFX${XN:+_$XN}"
+if [ "$SDCART" = X ]; then OUT="${OUT:-$HERE/sd_out_${XN,,}}/$FOLDER"; SDV=$XN; ROMX="--${XN,,}"; RNAME="OpenLara32X_SDFX_${XN}_${VERSION}"; else OUT="${OUT:-$HERE/sd_out}/$FOLDER"; SDV=1; ROMX=""; RNAME="OpenLara32X_SDFX_${VERSION}"; fi
 RBF="${RBF:-$HERE/fpga/doomsfx7/quartus/mega-pro.rbf}"   # (V5: kit 7, DOOM32X_SDFX V20's core)
 grep -q "EDSAVE-4" "$ENGINE/main.cpp" || { echo "*** the engine has no EDSAVE patch (run CART=ED EDCD=1 EDCD_SAVE=1 bash build.sh once)"; exit 1; }
 if ! grep -q "SD-1" "$ENGINE/main.cpp"; then
@@ -32,7 +35,7 @@ cp "$HERE/sd/ol_sd.c" "$HERE/sd/ol_x7.h" "$ENGINE/src-md/"; cp "$HERE/sd/sdfx.h"
 #  puts mega-pro.rbf at RBF.  Without it the folder is made all the same: the game then runs with no music)
 mkdir -p "$OUT"
 
-echo "==> splash";  T=$(mktemp -d); cp "$HERE/splash.jpg" "$T/"; echo "SDFX $([ "$SDCART" = X ] && echo "X ")$VERSION" > "$T/VERSION"   # the build's name on the title
+echo "==> splash";  T=$(mktemp -d); cp "$HERE/splash.jpg" "$T/";  echo "SDFX $([ "$SDCART" = X ] && echo "$XN ")$VERSION" > "$T/VERSION"   # the build's name on the title
 python3 "$HERE/tools/make_ol_splash.py" "$T/splash.jpg" "$ENGINE/data/SPLASH.BIN"; rm -rf "$T"
 TRACKBITS=$(python3 -c "
 import re,sys
@@ -99,8 +102,8 @@ cp "$HERE/sd/CREDITS.TXT" "$OUT/CREDITS.TXT"      # (V9: who made what, for the 
 # the player's readme (the owner, 28 Dec 2026: "copy the readme to the game folder PLAYERS_README.md") with this build's
 # name, and sd/sdfolder/'s note in each folder
 PR="$HERE/PLAYERS_README.md"; [ "$SDCART" = X ] && PR="$HERE/PLAYERS_README_X.md"
-[ -f "$PR" ] && sed -e "s/@VERSION@/$VERSION/" -e "s/@ROM@/$RNAME.32x/g" "$PR" > "$OUT/PLAYERS_README.md"
-for d in PKD SFX ROQ RAW MUS MUM MUL; do [ -d "$OUT/$d" ] && cp "$HERE/sd/sdfolder/$d/README.TXT" "$OUT/$d/README.TXT"; done
+[ -f "$PR" ] && sed -e "s/@VERSION@/$VERSION/" -e "s/@ROM@/$RNAME.32x/g" -e "s/@CART@/$XN/g" "$PR" > "$OUT/PLAYERS_README.md"
+for d in PKD SFX ROQ RAW MUS MUM MUL; do [ -d "$OUT/$d" ] && sed "1s/OpenLara32X_SDFX/$FOLDER/" "$HERE/sd/sdfolder/$d/README.TXT" > "$OUT/$d/README.TXT"; done
 if [ "$SDCART" = X ]; then python3 - "$OUT/ROQ/README.TXT" <<'PY'
 import sys,re                                     # (the X series passes over a missing movie with no yellow screen)
 p=sys.argv[1]; t=open(p,newline='').read(); open(p,'w',newline='').write(re.sub(r'skipped \(the screen is\s+yellow for a second; no flash for CORE\)','skipped',t))

@@ -15,7 +15,7 @@ git apply -p1 ../../engine/openlara-cd32x.patch
 ```
 
 - `make CD32X=1`: the CD32X build (the disc; `OpenLaraCD32X/build.sh`).
-- `make CD32X=1 SD=1` / `SD=X`: the SD card builds (`OpenLaraCD32X/build_sd.sh`, which also installs
+- `make CD32X=1 SD=1` / `SD=X5` / `SD=X7`: the SD card builds (`OpenLaraCD32X/build_sd.sh`, which also installs
   `OpenLaraCD32X/sd/ol_sd.c`, `ol_x7.h` and `sdfx.h` into the engine). Everything of them is behind `CD32X_SD` /
   `CD32X_SDX`.
 - `OpenLaraCD32X/openlara-sd.patch` is the SD part alone (v1.8 -> this branch), for reading; it is already in the

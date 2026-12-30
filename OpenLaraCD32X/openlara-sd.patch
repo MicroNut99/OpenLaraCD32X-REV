@@ -153,10 +153,10 @@ index d01502c..e5415e8 100755
                  }
  
 diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
-index 44629f5..b57fe30 100755
+index 44629f5..4c1f219 100755
 --- a/src/platform/32x/Makefile
 +++ b/src/platform/32x/Makefile
-@@ -71,10 +71,22 @@ endif
+@@ -71,10 +71,23 @@ endif
  # too (asm/data.s leaves the levels out of the ROM in the CD32X build)
  CPPDEFS += -DCD32X
  endif
@@ -166,10 +166,11 @@ index 44629f5..b57fe30 100755
 +SHCCFLAGS += -DCD32X_SD
 +SDAS = --defsym CD32X_SD=1
 +SDMD = OLSD=1
-+# SD=X: the Mega EverDrive X series - the card by SPI, the music from a Sega CD (CD audio), no sound core
-+ifeq ($(SD),X)
++# SD=X5, SD=X7: the Mega EverDrive X series - the card by SPI, the music from a Sega CD (CD audio), no sound core.  The
++# two are one program; each reads its own folder on the card (OpenLara32X_SDFX_X5, OpenLara32X_SDFX_X7)
++ifneq ($(filter X5 X7,$(SD)),)
 +SHCCFLAGS += -DCD32X_SDX
-+SDMD += OLSDX=1
++SDMD += OLSDX=$(SD)
 +endif
 +endif
  # REV: extra switches, e.g. make CD32X=1 EXTRA="-DCD32X_NO_FILL" (see 32x.h REV-1..4)
@@ -180,7 +181,7 @@ index 44629f5..b57fe30 100755
  
  MDLDFLAGS = -T $(LDSCRIPTSDIR)/md.ld --oformat binary
  MDASFLAGS = -m68000 --register-prefix-optional
-@@ -114,7 +126,7 @@ $(TARGET).elf: $(OBJS)
+@@ -114,7 +127,7 @@ $(TARGET).elf: $(OBJS)
  	$(SHCC) $(SHLDFLAGS) $(OBJS) $(LIBS) -o $(TARGET).elf
  
  m68k.bin:
@@ -403,10 +404,10 @@ index ee4b912..5274a96 100755
      gCartLevel = -1;                            /* the level slot is the movie's now */
  
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
-index 8b1a7d2..3d19161 100755
+index 8b1a7d2..9d1fa64 100755
 --- a/src/platform/32x/main.cpp
 +++ b/src/platform/32x/main.cpp
-@@ -27,8 +27,25 @@ static void cdPause()               /* hardware rule: never hammer a COMM regist
+@@ -27,8 +27,26 @@ static void cdPause()               /* hardware rule: never hammer a COMM regist
      for (volatile int32 k = 0; k < 64; k++) {}
  }
  
@@ -415,6 +416,7 @@ index 8b1a7d2..3d19161 100755
 +void sndSdStop();                   /* sound.cpp */
 +void sndPump(uint16 state);
 +void sndLoadFeed();
++void sndForgetTrack();
 +static int32 gSdSlaveUp = 0;        /* SD-1: the slave has its command interrupt on (written and read past the cache) */
 +#endif
 +
@@ -432,7 +434,7 @@ index 8b1a7d2..3d19161 100755
      MARS_SYS_COMM0 = cmd;
      for (int32 n = 0; n < 2000000 && MARS_SYS_COMM0 != 0; n++)
          cdPause();
-@@ -65,6 +82,13 @@ static void csSpin(volatile uint16* reg, uint16 value, int32 whileEqual, uint16
+@@ -65,6 +83,13 @@ static void csSpin(volatile uint16* reg, uint16 value, int32 whileEqual, uint16
  
  static void cdCmdSafe(uint16 cmd)                    /* a command whose 68000 side holds RV = 1 */
  {
@@ -446,7 +448,7 @@ index 8b1a7d2..3d19161 100755
      MARS_SYS_COMM0 = cmd;
      csSpin(&MARS_SYS_COMM0, 0, 0, 0);                /* from SDRAM until COMM0 == 0 */
  }
-@@ -136,6 +160,10 @@ static uint8 splashBarColor(int32 x, int32 y, int32 fill)
+@@ -136,6 +161,10 @@ static uint8 splashBarColor(int32 x, int32 y, int32 fill)
  
  static void splashBar(int32 done, int32 total)
  {
@@ -457,7 +459,7 @@ index 8b1a7d2..3d19161 100755
      int32 inner = (BAR_X1 - 2) - (BAR_X0 + 2);
      int32 fill = (total > 0) ? (inner * done) / total : 0;
      volatile uint16* fb = (volatile uint16*)&MARS_FRAMEBUFFER + 0x100;
-@@ -200,6 +228,14 @@ static void splashBegin()
+@@ -200,6 +229,14 @@ static void splashBegin()
  
  static void splashProgress(int32 done, int32 total)
  {
@@ -472,7 +474,7 @@ index 8b1a7d2..3d19161 100755
      for (int32 i = 0; i < 2; i++)                  /* bar in both buffers, shown at once */
      {
          splashBar(done, total);
-@@ -284,10 +320,18 @@ static const uint8* picLoad(int32 n)
+@@ -284,10 +321,18 @@ static const uint8* picLoad(int32 n)
  
  static void cdLoadFailed()                  /* red screen = a level could not be loaded */
  {
@@ -492,7 +494,7 @@ index 8b1a7d2..3d19161 100755
      }
      while (1) {}
  }
-@@ -493,7 +537,11 @@ int32 osGetSystemTimeMS()
+@@ -493,7 +538,11 @@ int32 osGetSystemTimeMS()
  #endif
  #define CS_CMD_GET      57
  #define CS_CMD_PIECE_IN 62
@@ -504,7 +506,7 @@ index 8b1a7d2..3d19161 100755
  static int32 rdPiece = -1;                         /* the piece in the Sub-CPU's buffer */
  static int32 csPieceOf(uint32 ofs);
  static uint32 csPieceBase(int32 piece);
-@@ -506,6 +554,9 @@ static uint32 csPieceBase(int32 piece);
+@@ -506,6 +555,9 @@ static uint32 csPieceBase(int32 piece);
  static int32 csParkDepth = 0;
  static void csPark()
  {
@@ -514,7 +516,7 @@ index 8b1a7d2..3d19161 100755
      if (csParkDepth++ == 0)
      {
          MARS_WAIT();                             /* the slave between commands */
-@@ -515,6 +566,9 @@ static void csPark()
+@@ -515,6 +567,9 @@ static void csPark()
  }
  static void csUnpark()
  {
@@ -524,7 +526,7 @@ index 8b1a7d2..3d19161 100755
      if (--csParkDepth == 0) MARS_SYS_COMM4 = 0;
  }
  
-@@ -872,6 +926,10 @@ void updateInput()
+@@ -872,6 +927,10 @@ void updateInput()
          MARS_SYS_COMM2 = (uint16)sfxVol;
          cdCmd((uint16)(CD_CMD_GET_PAD | (sfx << 8)));
      }
@@ -535,7 +537,7 @@ index 8b1a7d2..3d19161 100755
  #endif
  #ifdef CD32X_BENCH
      mask = benchPad();                             /* BENCH-1: the scripted pad */
-@@ -1260,8 +1318,12 @@ static const void* cavesLoad(LevelID id)
+@@ -1260,8 +1319,15 @@ static const void* cavesLoad(LevelID id)
          if (cavesForced() || !cavesInCart(id))
  #endif
          {
@@ -544,11 +546,14 @@ index 8b1a7d2..3d19161 100755
 +#else
              MARS_SYS_COMM2 = 0;                    /* music off - no CD data reads while */
              cdCmd(54);                             /* it plays */
++#ifdef CD32X_SDX
++            sndForgetTrack();                      /* X V3: stopped - a level with the same track must start it again */
++#endif
 +#endif
              splashBegin();
              CD_STATE(0x4F00 | id);
              int32 res = cdLoadToCart((uint16)(CD_FILE_CAVES_BASE + id));
-@@ -1362,8 +1424,12 @@ const void* osLoadLevel(LevelID id)
+@@ -1362,8 +1428,15 @@ const void* osLoadLevel(LevelID id)
          }
      }
  
@@ -557,11 +562,14 @@ index 8b1a7d2..3d19161 100755
 +#else
      MARS_SYS_COMM2 = 0;                            /* OL-4: music off - no CD data */
      cdCmd(54);                                     /*       reads while it plays */
++#ifdef CD32X_SDX
++    sndForgetTrack();                              /* X V3: stopped - a level with the same track must start it again */
++#endif
 +#endif
      gCartLevel = -1;                               /* PICS-1: the slot is overwritten from here */
      if (picForLevel(id))
          gSplashPic = picLoad(picForLevel(id));     /* PICS-1: the area's picture (NULL: the usual) */
-@@ -1466,6 +1532,76 @@ void sfxBankStart();
+@@ -1466,6 +1539,76 @@ void sfxBankStart();
  void sfxBankStop();
  #include "fmv.inc"                  /* FMV-1: the movie player (osPlayVideo, fmvAudio) */
  #include "sfx.inc"                  /* SFX-2: the sound effects through the 32X PWM */
@@ -638,7 +646,7 @@ index 8b1a7d2..3d19161 100755
  #endif
  
  extern "C" void pri_vbi_handler()
-@@ -1498,7 +1634,13 @@ extern "C" void secondary()
+@@ -1498,7 +1641,13 @@ extern "C" void secondary()
          uint32 sr;
          __asm__ volatile ("stc sr, %0" : "=r"(sr));
          sr = (sr & ~0xF0u) | 0x30u;
@@ -652,7 +660,7 @@ index 8b1a7d2..3d19161 100755
      }
  #endif
  
-@@ -1608,6 +1750,12 @@ int main()
+@@ -1608,6 +1757,12 @@ int main()
      SH2_WDT_WTCSR_TCNT = 0xA53E;
  
      MARS_SYS_COMM4 = 0;
@@ -665,7 +673,7 @@ index 8b1a7d2..3d19161 100755
  
  #ifdef CD32X
      /* on the console the Genesis layer (the loader's text) shows through the 32X picture */
-@@ -1625,6 +1773,17 @@ int main()
+@@ -1625,6 +1780,17 @@ int main()
  #ifdef CD32X
      osSaveSlots();                                 /* SLOTS-1: ask the Sub-CPU once, at start */
      osUbOnDisc();                                  /* UB-1: likewise (no CD look-ups once music plays) */
@@ -1140,7 +1148,7 @@ index 555eaf9..dca71b3 100755
      return false;
  }
 diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
-index b36fe66..73af0a0 100755
+index b36fe66..7cda85c 100755
 --- a/src/platform/32x/src-md/Makefile
 +++ b/src/platform/32x/src-md/Makefile
 @@ -27,6 +27,17 @@ RM = rm -f
@@ -1156,7 +1164,7 @@ index b36fe66..73af0a0 100755
 +ifdef OLSDX
 +# ... for the Mega EverDrive X series: the card by SPI (ol_x7.h), the music from a Sega CD (main.c InitCD, cd.s)
 +ASFLAGS += --defsym OLSDX=1
-+CCFLAGS += -DOLSDX
++CCFLAGS += -DOLSDX -DOLSD$(OLSDX)
 +endif
  
  all: $(TARGET).bin

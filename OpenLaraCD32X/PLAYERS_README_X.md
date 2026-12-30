@@ -1,18 +1,18 @@
-# OpenLara32X_SDFX X @VERSION@ - player's readme
+# OpenLara32X_SDFX_@CART@ @VERSION@ - player's readme
 
-OpenLara (Tomb Raider) for the Sega 32X, played from the SD card of a **Mega EverDrive X5 or X7**. The music comes as
-real CD audio from a Sega CD.
+OpenLara (Tomb Raider) for the Sega 32X, played from the SD card of a **Mega EverDrive @CART@**. The music comes as real CD
+audio from a Sega CD.
 
 ## What you need
 
-- A Sega Genesis / Mega Drive, a 32X and a Mega EverDrive **X5 or X7**: the same `.32x` runs on both. (An X3 should do;
-  nobody has tried it. For the Mega EverDrive PRO there is a version of its own.)
+- A Sega Genesis / Mega Drive, a 32X and a Mega EverDrive **@CART@**. (The X5, the X7 and the PRO each have a version of
+  their own.)
 - For the music: a Sega CD / Mega CD and the music disc. **Without them the game runs with its sound effects and no
   music.**
 
 ## Setup
 
-1. Copy this folder, `OpenLara32X_SDFX`, to the root of the SD card. Keep its folders as they are.
+1. Copy this folder, `OpenLara32X_SDFX_@CART@`, to the root of the SD card. Keep its folders as they are.
 2. Burn the music disc: open `OpenLara32X_MUSIC_CD.cue` (not the `.bin`) in your burning program, a CD-R, a slow speed.
    It is a plain audio CD: 59 tracks, and it plays in any CD player. Track 1 is silent on purpose.
 3. Put the disc in the Sega CD, switch on, and start `@ROM@` from the EverDrive's menu.
