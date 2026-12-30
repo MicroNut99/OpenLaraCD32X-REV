@@ -146,7 +146,9 @@ static void ol_unpark(void) { COMM14 = 0; }
 static void put16(uint16_t v) { ED_DATA = (uint8_t)(v >> 8); ED_DATA = (uint8_t)v; }
 static void put32(uint32_t v) { put16((uint16_t)(v >> 16)); put16((uint16_t)v); }
 static void ed_str(const char *s) { uint16_t n = 0; while (s[n]) n++; put16(n); while (*s) ED_DATA = (uint8_t)*s++; }
-static void ed_cmd(uint8_t c) { ED_DATA = '+'; ED_DATA = (uint8_t)('+' ^ 0xFF); ED_DATA = c; ED_DATA = (uint8_t)(c ^ 0xFF); }
+static uint8_t ms_busy = 0;             /* V11: the MCU was given a copy that nobody waited for (m_piece) */
+static void ed_done(void) SD_ATTR;
+static void ed_cmd(uint8_t c) { if (ms_busy) ed_done(); ED_DATA = '+'; ED_DATA = (uint8_t)('+' ^ 0xFF); ED_DATA = c; ED_DATA = (uint8_t)(c ^ 0xFF); }
 
 static int ed_rd(void *p, uint16_t n)
 {
@@ -171,6 +173,7 @@ static void ed_flush(void)
 {
     uint32_t i;
     uint16_t t0;
+    if (ms_busy) ed_done();
     ED_DATA = 0;
     ED_DATA = 0;
     t0 = ED_TIMER;
@@ -228,6 +231,20 @@ static int ed_go(uint32_t dest, uint32_t size)
             return 0;
     }
     return 0x300;
+}
+
+/* V11: the music's piece the MCU copies while the game runs on: over?  (RV = 1; every command asks this first) */
+static void ed_done(void)
+{
+    uint16_t s;
+    uint32_t n;
+    ms_busy = 0;
+    for (n = 0; n < 9000000UL; n++) {
+        s = ED_SYS; if ((s & 0xFFF8) != 0x55A8) continue;
+        s = ED_SYS; if ((s & 0xFFF8) != 0x55A0) continue;
+        if (!(s & 0x02))
+            return;
+    }
 }
 
 /* once (RV = 1): the MCU's status - its first one after a game starts may not answer (the probe on the console),
@@ -439,13 +456,16 @@ static void c_chunk(void)
    Bit 14: 384 KB before it plays (the title, a level's start: a load may follow), else 64 KB (a track started in
    play: 1.5 s of it, about 25 ms - the SH2 asks for the rest a piece a frame).  COMM12 = 0: the file is there, and
    COMM8 (32 bits) = the bytes in the ring.
-   47: the next piece (8 KB, or what is left before the ring's or the file's end) after the last, round the ring; at
-   the file's end a looping track goes on with its samples from byte 8.  COMM8 (32 bits) = the Genesis' lines the SH2s
+   47: the next piece (16 KB, or what is left before the ring's or the file's end) after the last, round the ring; at
+   the file's end a looping track goes on with its samples from byte 8.  V11: the MCU is only given the copy (m_piece): the
+   SRAM chip is not the game's memory, so both SH2s run on while it works - console, 29 Dec 2026 (SDCard-DeepStorage
+   writeprobe, TRMUSIC1, run 5E40: 0 of 12.5 million words wrong, the ring right, 1 ms a second in place of 33).  Whatever
+   is asked of the MCU next waits for that copy first (ed_cmd).  COMM8 (32 bits) = the Genesis' lines the SH2s
    stood still for it << 16 | its size (0: the track is over, or the card failed).
    The MCU has one file open: the track's stays open from piece to piece (ol_open -1) until a level's or a save's file
    takes the handle; the next piece then opens it again and sets its place. */
 #define MS_RING   0x80000UL
-#define MS_PIECE  0x2000UL
+#define MS_PIECE  0x4000UL              /* V11: 16 KB (V4-V10: 8) - the core's queue lasts 5.8 ms, this copy about 3.5 */
 #define MS_FCI    0x1000000UL
 static uint8_t  ms_on = 0, ms_loop = 0;
 static uint32_t ms_pos = 0, ms_w = 0, ms_end = 0;      /* the file's place, the ring's, the end of the file's samples */
@@ -482,8 +502,11 @@ static int m_piece(uint32_t fpos, uint32_t n, uint8_t *hdr)
         ed_cmd(0xCF); put32(fpos);      /* FPTR */
         r = ed_status();
     }
-    if (!r && n) {
-        r = ed_go(MS_FCI + ms_w, n);
+    if (!r && n) {                      /* V11: begun, not waited for */
+        ed_cmd(0xCB); put32(MS_FCI + ms_w); put32(n);
+        ED_SYS = 0x02;
+        ED_DATA = 0;
+        ms_busy = 1;
         ms_fp = fpos + n;
     }
     if (r) {

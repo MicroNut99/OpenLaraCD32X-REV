@@ -6856,7 +6856,7 @@ index 0000000..5274a96
 +}
 +
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
-index 42f1f7e..ebcb667 100755
+index 42f1f7e..3d19161 100755
 --- a/src/platform/32x/main.cpp
 +++ b/src/platform/32x/main.cpp
 @@ -1,10 +1,347 @@
@@ -6893,7 +6893,7 @@ index 42f1f7e..ebcb667 100755
 +#ifdef CD32X_SD
 +void sndSdStop();                   /* sound.cpp */
 +void sndPump(uint16 state);
-+void sndFeed();
++void sndLoadFeed();
 +static int32 gSdSlaveUp = 0;        /* SD-1: the slave has its command interrupt on (written and read past the cache) */
 +#endif
 +
@@ -6901,10 +6901,10 @@ index 42f1f7e..ebcb667 100755
 +{
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (cmd == 54) { sndSdStop(); return; }    /* SD-1: "music off" is the sound core's, nothing for the 68000 */
-+    if ((cmd & 0xFF) == 46)                    /* V4: a load reads a chunk - the music stream fed first, if one plays */
++    if ((cmd & 0xFF) == 46)                    /* V4: a load reads a chunk - the music stream fed first, if it needs it */
 +    {
 +        uint16 c2 = MARS_SYS_COMM2;
-+        sndFeed();
++        sndLoadFeed();
 +        MARS_SYS_COMM2 = c2;
 +    }
 +#endif
@@ -7768,7 +7768,7 @@ index 42f1f7e..ebcb667 100755
      if (mask & SEGA_CTRL_UP)      keys |= IK_UP;
      if (mask & SEGA_CTRL_RIGHT)   keys |= IK_RIGHT;
      if (mask & SEGA_CTRL_DOWN)    keys |= IK_DOWN;
-@@ -89,16 +953,520 @@ const void* osLoadScreen(LevelID id)
+@@ -89,16 +953,528 @@ const void* osLoadScreen(LevelID id)
      return TITLE_SCR;
  }
  
@@ -8137,8 +8137,12 @@ index 42f1f7e..ebcb667 100755
 +        if (cavesForced() || !cavesInCart(id))
 +#endif
 +        {
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++                                                   /* V11: the music plays on, from the cart's other memory */
++#else
 +            MARS_SYS_COMM2 = 0;                    /* music off - no CD data reads while */
 +            cdCmd(54);                             /* it plays */
++#endif
 +            splashBegin();
 +            CD_STATE(0x4F00 | id);
 +            int32 res = cdLoadToCart((uint16)(CD_FILE_CAVES_BASE + id));
@@ -8240,8 +8244,12 @@ index 42f1f7e..ebcb667 100755
 +        }
 +    }
 +
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++                                                   /* V11: the music plays on, from the cart's other memory */
++#else
 +    MARS_SYS_COMM2 = 0;                            /* OL-4: music off - no CD data */
 +    cdCmd(54);                                     /*       reads while it plays */
++#endif
 +    gCartLevel = -1;                               /* PICS-1: the slot is overwritten from here */
 +    if (picForLevel(id))
 +        gSplashPic = picLoad(picForLevel(id));     /* PICS-1: the area's picture (NULL: the usual) */
@@ -8290,7 +8298,7 @@ index 42f1f7e..ebcb667 100755
  }
  
  void pageFlip()
-@@ -107,10 +1475,126 @@ void pageFlip()
+@@ -107,10 +1483,126 @@ void pageFlip()
      MARS_VDP_FBCTL = pageIndex;
  }
  
@@ -8417,7 +8425,7 @@ index 42f1f7e..ebcb667 100755
  
  extern "C" void pri_vbi_handler()
  {
-@@ -136,20 +1620,77 @@ extern "C" void secondary()
+@@ -136,20 +1628,77 @@ extern "C" void secondary()
  
      SH2_DMA_VCR1 = 66;  // set exception vector for DMA channel 1
      SH2_INT_IPRA = (SH2_INT_IPRA & 0xF0FF) | 0x0400;    // set DMA INT to priority 4
@@ -8495,7 +8503,7 @@ index 42f1f7e..ebcb667 100755
          }
  
          MARS_SYS_COMM4 = 0;
-@@ -160,8 +1701,15 @@ extern "C" void sec_dma1_handler()
+@@ -160,8 +1709,15 @@ extern "C" void sec_dma1_handler()
  {
      SH2_DMA_CHCR1; // read TE
      SH2_DMA_CHCR1 = 0; // clear TE
@@ -8511,7 +8519,7 @@ index 42f1f7e..ebcb667 100755
  int main()
  {
      while ((MARS_SYS_INTMSK & MARS_SH2_ACCESS_VDP) == 0);
-@@ -194,23 +1742,86 @@ int main()
+@@ -194,23 +1750,86 @@ int main()
      SH2_WDT_WTCSR_TCNT = 0xA53E;
  
      MARS_SYS_COMM4 = 0;
@@ -8598,7 +8606,7 @@ index 42f1f7e..ebcb667 100755
          }
  
          if (vsyncRate == 50)
-@@ -221,12 +1832,58 @@ int main()
+@@ -221,12 +1840,58 @@ int main()
          frame >>= 1;
  
          int32 delta = frame - lastFrame;
@@ -8657,7 +8665,7 @@ index 42f1f7e..ebcb667 100755
          updateInput();
  
          gameUpdate(delta);
-@@ -236,6 +1893,8 @@ int main()
+@@ -236,6 +1901,8 @@ int main()
          gameRender();
  
          pageFlip();
@@ -10658,10 +10666,10 @@ index 0000000..6792fe8
 +        sfxPush(SFX_OP_STOPALL << 30);
 +}
 diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
-index 2512df5..6e4dd9e 100755
+index 2512df5..dca71b3 100755
 --- a/src/platform/32x/sound.cpp
 +++ b/src/platform/32x/sound.cpp
-@@ -1,5 +1,432 @@
+@@ -1,5 +1,468 @@
  #include "common.h"
  
 +#ifdef CD32X
@@ -10697,7 +10705,8 @@ index 2512df5..6e4dd9e 100755
 +#ifdef SD_CORE
 +/* SD-1: no Sega CD.  A track is MUSnn.BIN on the SD card.  V4: streamed (sdfx.h) - command 45 puts its first pieces
 +   into the ring (384 KB on the title and when a level starts, 64 KB in play) and the core plays at once; sndFeed
-+   (after every pad command, and with every chunk a load reads) asks for the next 8 KB while the ring has room. */
++   (after every pad command) asks for the next piece while the ring has room - V11: 16 KB, and the SH2s stop only for the
++   68000 to give the MCU the copy; a load asks only when little is left (sndLoadFeed). */
 +static bool   sndStrm = false, sndStrmLoop = false;
 +static uint16 sndStrmT = 0;         /* the track's COMM2 */
 +static uint32 sndFed = 0, sndUsed = 0;
@@ -10735,8 +10744,9 @@ index 2512df5..6e4dd9e 100755
 +            gSndHeld = fxHeld();
 +        }
 +    }
-+    /* two pieces a call while less than 256 KB is ahead (a track started in play has 64 KB), then one */
-+    for (int32 k = 0; k < (ahead < 0x40000 ? 2 : 1); k++)       /* (V5: an 8-bit stereo track is 88 KB a second - 256 KB) */
++    /* V11: a piece is 16 KB: one a call is enough from 6 frames a second on; two while less than 128 KB is ahead (a track
++       started in play has 64 KB) - the second waits for the first */
++    for (int32 k = 0; k < (ahead < 0x20000 ? 2 : 1); k++)
 +    {
 +        if (ahead > 0x80000 - 0x8000)
 +            return;
@@ -10752,6 +10762,27 @@ index 2512df5..6e4dd9e 100755
 +        ahead += v & 0xFFFF;
 +    }
 +}
++/* V11: the music plays on while a level loads (until V10 it was stopped before one).  The MCU has one file open at a
++   time, so nothing is asked for while the ring still holds enough - it is full when a load begins, 5 seconds, and a load
++   with its sounds takes two or three; below 128 KB (1.5 s) it is filled to 256 KB again */
++void sndLoadFeed()
++{
++    if (!sndStrm)
++        return;
++    uint16 rp = fxRing();
++    int32 ahead = (int32)(sndFed - (sndUsed + ((uint32)(uint16)(rp - sndRp) << 3)));
++    if (ahead >= 0x20000)
++        return;
++    for (int32 k = 0; k < 16 && sndStrm; k++)
++    {
++        uint32 fed = sndFed;
++        sndFeed();
++        if (sndFed == fed || (int32)(sndFed - sndUsed) >= 0x40000)
++            return;
++    }
++}
++static bool sndCarry = false;       /* V11: a level starts, and the track that plays is the last one's */
++
 +/* V9: the music sets on the card (sd/ol_sd.c c_sets: bit 0 high, 1 medium, 2 low), asked once; 0 without the core */
 +int32 sndSets()
 +{
@@ -10865,7 +10896,11 @@ index 2512df5..6e4dd9e 100755
 +void sfxStopAll();
 +extern bool gPcmPackOk;                         /* SFX-4: main.cpp */
 +void sndInitSamples() { sfxBankStart(); }      /* SFX-2: a new level is loaded */
++#ifdef SD_CORE
++void sndFreeSamples() { sfxBankStop(); sndCarry = true; }      /* SFX-2: before the level load */
++#else
 +void sndFreeSamples() { sfxBankStop(); }       /* SFX-2: before the level load */
++#endif
 +/* OL-6: the sound effects of a frame go to the Sub-CPU with the pad request; the number is
 +   the engine's sample index + 1, the Sub-CPU maps it to the level's PCM pack.
 +   SFX-1: up to 3 per frame (the loudest; was 1): main.cpp sends the first with the pad
@@ -10990,6 +11025,10 @@ index 2512df5..6e4dd9e 100755
 +       changes the ambience for the rest of the visit, as the original's loop track.  Every other
 +       track - the floor spots' music, the secret chime, the voices - plays once; when it has
 +       ended the engine asks again and the ambience comes back. */
++#ifdef SD_CORE
++    bool carry = sndCarry;                          /* V11: the first request after a load: the last level's track still */
++    sndCarry = false;                               /* plays - a level with none of its own (Lara's Home) ends it here */
++#endif
 +    if (gLevelID == LVL_TR1_TITLE)
 +        track = SND_TRACK_TITLE;                    /* the title: the main theme */
 +    else if (track < SND_TRACK_FIRST)
@@ -10997,7 +11036,12 @@ index 2512df5..6e4dd9e 100755
 +    else if (sndLoops(track))
 +        sndAmbience = track;
 +    if (track < SND_TRACK_FIRST || track > SND_TRACK_LAST || !sndOnDisc(track))
++    {
++#ifdef SD_CORE
++        if (carry) { sndCmd(SND_CMD_STOP); sndTrack = 0; }
++#endif
 +        return;                                     /* none (Lara's Home), or not on the disc */
++    }
 +    if (track == sndTrack && sndLoops(track))
 +        return;                                     /* already looping: not restarted */
 +    MARS_SYS_COMM2 = (uint16)(track | (sndLoops(track) ? 0 : 0x8000));
@@ -11094,7 +11138,7 @@ index 2512df5..6e4dd9e 100755
  void sndInit()
  {
      // TODO
-@@ -49,3 +476,5 @@ void sndFill(uint8* buffer, int32 count)
+@@ -49,3 +512,5 @@ void sndFill(uint8* buffer, int32 count)
  {
      // TODO
  }

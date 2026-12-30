@@ -1,6 +1,7 @@
 # OpenLara32X_SDFX: Tomb Raider from the Mega EverDrive PRO's SD card (branch `sdcard`)
 
-**It works: V10 runs on the console (the owner, 28 Dec 2026).** Genesis + 32X + Mega EverDrive PRO, no Sega CD, no
+**It works: V10 runs on the console (the owner, 28 Dec 2026). V11 (29 Dec 2026: the music plays on while a level loads) has run in
+the ares emulator only.** Genesis + 32X + Mega EverDrive PRO, no Sega CD, no
 disc. For players: [OpenLaraCD32X/PLAYERS_README.md](OpenLaraCD32X/PLAYERS_README.md).
 
 **What it is**

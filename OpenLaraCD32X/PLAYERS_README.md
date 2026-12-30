@@ -41,7 +41,8 @@ Each folder has its own `README.TXT`.
 
 ## Sound
 
-- **Music** through the cart's FPGA, streamed while you play. Sound > Music, left and right:
+- **Music** through the cart's FPGA, streamed while you play; it keeps playing while a level loads. Sound > Music, left
+  and right:
 
   | Choice | What plays |
   |---|---|

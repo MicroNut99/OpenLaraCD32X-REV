@@ -57,6 +57,25 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
 
+## The music plays on, and costs next to nothing (V11, 29 Dec 2026)
+
+The cart's 512 KB SRAM chip, where the music's ring is, is not the game's memory: while the MCU copies into it both SH2s can
+read the cart. Measured first, on the console, with a test program and this game's sound core (SDCard-DeepStorage `writeprobe/`,
+`TRMUSIC1`, run 5E40): 0 of 25 million words wrong, the ring right, 0 samples held, 1 to 4 ms a second in place of 33; and the
+music played through 2 MB loaded as a level is, with 442 KB still ahead.
+
+- `sd/ol_sd.c` `m_piece`: the 68000 gives the MCU the next piece and lets the SH2s go at once; whatever is asked of the MCU next
+  waits for that copy first (`ed_cmd`, `ed_done`). A piece is 16 KB (it was 8: one a frame is then enough from 6 frames a second on).
+- The music is not stopped before a level load any more (`main.cpp`; it was, as for the CD drive). The ring holds 5 seconds and a load
+  takes two or three, so nothing is asked for meanwhile; under 1.5 s it is filled again (`sound.cpp` `sndLoadFeed`). The level's
+  own track starts when the level does. A level with none (Lara's Home) ends the last one's (`sndCarry`). Movies stop it, as before.
+- **A fault of V4-V10 that went with it**: a load stopped the music but not the engine's note of what plays, so a level with the
+  same ambience as the one before got none: City of Vilcabamba, Lost Valley and Tomb of Qualopec were silent when reached from
+  the level before. In ares, V10 and V11 with the same buttons: from Caves to the cut-scene V10 has 13 s of music, then 45 s of silence;
+  V11 has it all the way, not one 20 ms window under the tone's level through three loads.
+- In ares: the numbers under the frame counter 1 to 4 and 0 (V10: 15 to 42 and 0), the title music through a loading picture, a save
+  written while the music plays, Lara's Home silent after its greeting. **Not on the console yet.**
+
 ## The movies' sound (V10, 27 Dec 2026)
 
 The owner: "Sometimes... the audio from a video is scratchy" - the CORE video. Put beside the PC game's movie
@@ -170,7 +189,7 @@ puts its first pieces into the cart's 512 KB SRAM chip (the MCU's 0x1000000: a r
 queue of its own; nothing else uses that chip) - 384 KB for the title and a looping track (a level's ambience), 64 KB
 for a track that plays once (it starts in play: about 25 ms); the core plays at once. After every pad command, and
 before every chunk a load reads, the SH2 asks for the next 8 KB (command 47) while the ring has room (two a frame
-until 128 KB are ahead). The track's file stays open on the card between pieces; a level's or the save's file takes
+until 128 KB are ahead; V11: 16 KB, and during a load only when little is left). The track's file stays open on the card between pieces; a level's or the save's file takes
 the MCU's one handle and the next piece opens the track again. If the core ever passes what the ring holds, the track
 starts again. **Under the frame counter (Detail > FPS) two numbers show while a track streams: the milliseconds a
 second both SH2s stood still for the music (the 68000 times each piece by the Genesis' lines), and the samples the
@@ -196,7 +215,7 @@ The game asks the core for its kit: below 4 it plays no music (a stereo file wou
   of its own: the game never stops for a track. The ambience (2.6 MB in stereo) plays 2-3 s after it was asked
   for; a cue of 5 s at once.
 - The engine stops the music before every level, picture and movie load, as it did for the CD drive: the MCU never
-  copies while the core plays.
+  copies while the core plays. (Until V10; V11: only before a movie.)
 - Without the `.rbf` the game runs with effects and no music.
 
 ## The saves

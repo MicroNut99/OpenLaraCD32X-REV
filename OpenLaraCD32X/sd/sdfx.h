@@ -3,7 +3,8 @@
    cart 0x3FFC00 + 2b, past the cache; the core's status words are at 0x3FFE00 ('SF', the kit, what plays).
    V4: a track is MUSnn.BIN (stereo, 44,100 Hz), STREAMED: the 68000 has the cart's MCU copy it piece by piece into
    the cart's SRAM chip (a ring: commands 45 and 47, src-md/ol_sd.c) and the core plays it from there (MUSIC's flags
-   bit 2).  Status word 8: the ring's word the core fetches next, / 4; word 9: the samples it held for an empty queue. */
+   bit 2).  V11: while the MCU copies a piece the SH2s run on, and a level's load leaves the music playing (that chip is
+   not the game's memory).  Status word 8: the ring's word the core fetches next, / 4; word 9: the samples it held for an empty queue. */
 #ifndef SDFX_H
 #define SDFX_H
 #ifdef CD32X_SD
