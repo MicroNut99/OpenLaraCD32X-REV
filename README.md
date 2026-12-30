@@ -1,4 +1,4 @@
-# Tomb Raider for Sega CD + 32X (OpenLara CD32X)
+# Tomb Raider for Sega CD + 32X (OpenLara32X SDFX)
 
 Tomb Raider (1996) on the **Sega 32X**, built on XProger's **OpenLara** 32X engine. **Version 1.4.**
 The whole game runs from one CD: each level is loaded from the disc into a 4 MB RAM cart, with
