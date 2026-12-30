@@ -78,7 +78,7 @@ index fc4b271..dca31bd 100755
  
  void Camera::toCombat()
 diff --git a/src/fixed/common.h b/src/fixed/common.h
-index a7d39f1..9b467b3 100755
+index a7d39f1..9a772e3 100755
 --- a/src/fixed/common.h
 +++ b/src/fixed/common.h
 @@ -444,7 +444,11 @@ extern uint8* vramPtr;
@@ -144,15 +144,16 @@ index a7d39f1..9b467b3 100755
  
      uint16 lastInput;
      int8 healthTimer;
-@@ -1754,6 +1769,7 @@ struct Settings
+@@ -1754,6 +1769,8 @@ struct Settings
      uint8 video_gamma:5;
      uint8 video_fps:1;
      uint8 video_vsync:1;
 +    uint8 audio_musq:2;     // CD32X SD V9: the SD card's music set - 0 high (MUS/), 1 medium (MUM/), 2 low (MUL/)
++    uint8 audio_cdoff:1;    // CD32X SD V12: 1 the SD card's music although the music disc is in the Sega CD (0: the disc's)
  };
  
  #define FD_SET_END(x,end)   ((x) |= ((end) << 15))
-@@ -2479,6 +2495,29 @@ enum StringID {
+@@ -2479,6 +2496,29 @@ enum StringID {
      , STR_TR3_CITY
      , STR_TR3_CHAMBER
      , STR_TR3_STPAUL
@@ -182,7 +183,7 @@ index a7d39f1..9b467b3 100755
  
      , STR_MAX
  };
-@@ -2862,8 +2901,23 @@ bool useSwitch(ItemObj* item, int32 timer);
+@@ -2862,8 +2902,23 @@ bool useSwitch(ItemObj* item, int32 timer);
  bool useKey(ItemObj* item, ItemObj* lara);
  bool usePickup(ItemObj* item);
  
@@ -206,7 +207,7 @@ index a7d39f1..9b467b3 100755
  bool gameSave();
  bool gameLoad();
  
-@@ -2893,6 +2947,9 @@ int32 osGetSystemTimeMS();
+@@ -2893,6 +2948,9 @@ int32 osGetSystemTimeMS();
  bool osSaveSettings();
  bool osLoadSettings();
  bool osCheckSave();
@@ -2477,7 +2478,7 @@ index 12627b1..d3b4e95 100755
      // prepare fixed cameras
      memcpy(cameras, level.cameras, level.camerasCount * sizeof(FixedCamera));
 diff --git a/src/fixed/game.h b/src/fixed/game.h
-index f7023f3..4ca6b72 100755
+index f7023f3..2b4fe47 100755
 --- a/src/fixed/game.h
 +++ b/src/fixed/game.h
 @@ -14,14 +14,25 @@ EWRAM_DATA LevelID gNextLevel = LVL_MAX;
@@ -2575,15 +2576,16 @@ index f7023f3..4ca6b72 100755
      {
          ptr = item->load(ptr);
  
-@@ -94,6 +140,7 @@ void gameInit()
+@@ -94,6 +140,8 @@ void gameInit()
      gSettings.controls_swap = 0;
      gSettings.audio_sfx = 1;
      gSettings.audio_music = 1;
 +    gSettings.audio_musq = 0;       // CD32X SD V9: the high set
++    gSettings.audio_cdoff = 0;      // CD32X SD V12: the disc's music, when it is there
      gSettings.video_gamma = 0;
      gSettings.video_fps = 1;
      gSettings.video_vsync = 0;
-@@ -139,7 +186,13 @@ void gameLoadLevel(const void* data)
+@@ -139,7 +187,13 @@ void gameLoadLevel(const void* data)
  
      gCurTrack = -1;
  
@@ -2597,7 +2599,7 @@ index f7023f3..4ca6b72 100755
  
      // prepare rooms
      for (int32 i = 0; i < level.roomsCount; i++)
-@@ -191,6 +244,10 @@ void gameLoadLevel(const void* data)
+@@ -191,6 +245,10 @@ void gameLoadLevel(const void* data)
              item->init(rooms + info->roomIndex);
          }
  
@@ -2608,7 +2610,7 @@ index f7023f3..4ca6b72 100755
          if (isCutsceneLevel())
          {
              gCinematicCamera.initCinematic();
-@@ -244,13 +301,18 @@ void startLevel(LevelID id)
+@@ -244,13 +302,18 @@ void startLevel(LevelID id)
  
  void updateItems()
  {
@@ -2629,7 +2631,7 @@ index f7023f3..4ca6b72 100755
  
      if (isCutsceneLevel())
      {
-@@ -304,12 +366,44 @@ void gameUpdate(int32 frames)
+@@ -304,12 +367,44 @@ void gameUpdate(int32 frames)
          updateLevel(frames);
      }
  
@@ -2676,7 +2678,7 @@ index f7023f3..4ca6b72 100755
              startLevel(gLevelID);
          }
 diff --git a/src/fixed/inventory.h b/src/fixed/inventory.h
-index 4689809..e5415e8 100755
+index 4689809..11f2f91 100755
 --- a/src/fixed/inventory.h
 +++ b/src/fixed/inventory.h
 @@ -204,7 +204,8 @@ struct Inventory
@@ -2809,25 +2811,27 @@ index 4689809..e5415e8 100755
      }
  
      void onSound()
-@@ -948,6 +1020,37 @@ struct Inventory
+@@ -948,6 +1020,46 @@ struct Inventory
              osSaveSettings();
          }
  
 +    #if defined(CD32X_SD) && !defined(CD32X_SDX)
 +        /* V9 (the owner, 27 Dec 2026: "Music: Low / Medium or High"): Off, Low, Medium, High - the SD card's music
-+           sets (sound.cpp sndSets); the value 0 off, 1 low, 2 medium, 3 high */
++           sets (sound.cpp sndSets); the value 0 off, 1 low, 2 medium, 3 high.  V12: 4 CD, with the music disc in the
++           Sega CD (sndCdThere) */
 +        if ((optionIndex == OPT_ID_MUSIC) && (opt.type == OPT_VALUE))
 +        {
 +            extern int32 sndSets();
 +            extern void sndSetChanged();
-+            int32 sets = sndSets();
++            extern int32 sndCdThere();
++            int32 sets = sndSets(), cd = sndCdThere();
 +            int32 dir = lara->isKeyHit(IN_RIGHT) ? 1 : lara->isKeyHit(IN_LEFT) ? -1 : 0;
 +            int32 v = opt.value;
 +            while (dir)
 +            {
 +                v += dir;
-+                if (v < 0 || v > 3) { v = opt.value; break; }
-+                if (v == 0 || ((sets >> (3 - v)) & 1)) break;
++                if (v < 0 || v > 4) { v = opt.value; break; }
++                if (v == 0 || (v == 4 ? cd != 0 : (sets >> (3 - v)) & 1)) break;
 +            }
 +            if (v != opt.value)
 +            {
@@ -2835,8 +2839,15 @@ index 4689809..e5415e8 100755
 +                gSettings.audio_music = (v != 0);
 +                if (v)
 +                {
-+                    bool other = gSettings.audio_musq != uint32(3 - v);
-+                    gSettings.audio_musq = 3 - v;
++                    bool other;
++                    if (v == 4) {
++                        other = true;
++                        gSettings.audio_cdoff = 0;
++                    } else {
++                        other = gSettings.audio_musq != uint32(3 - v) || (cd && !gSettings.audio_cdoff);
++                        gSettings.audio_musq = 3 - v;
++                        if (cd) gSettings.audio_cdoff = 1;
++                    }
 +                    if (other) sndSetChanged();
 +                }
 +                osSaveSettings();
@@ -2847,7 +2858,7 @@ index 4689809..e5415e8 100755
          if ((optionIndex == OPT_ID_MUSIC) && (gSettings.audio_music != opt.value))
          {
              gSettings.audio_music = opt.value;
-@@ -1234,6 +1337,9 @@ struct Inventory
+@@ -1234,6 +1346,9 @@ struct Inventory
  
      void initOptions()
      {
@@ -2857,7 +2868,7 @@ index 4689809..e5415e8 100755
          optionsCount = 0;
          optionIndex = 0;
          optionsWidth = 216;
-@@ -1247,15 +1353,108 @@ struct Inventory
+@@ -1247,15 +1362,108 @@ struct Inventory
              {
                  if (passportPage == PASSPORT_PAGE_LOAD_GAME)
                  {
@@ -2949,7 +2960,7 @@ index 4689809..e5415e8 100755
                          optionIndex = optionsCount - 1;
                      }
 +                #endif
-                 }
++                }
 +            #ifdef CD32X
 +                else if (passportPage == PASSPORT_PAGE_SAVE_GAME && gLevelID != LVL_TR1_GYM)
 +                {
@@ -2961,12 +2972,12 @@ index 4689809..e5415e8 100755
 +                        OPTION_SLOT(CD32X_SLOT_BASE + i);
 +                    }
 +                    optionIndex = (sel >= 0) ? sel : 0;
-+                }
+                 }
 +            #endif
                  break;
              }
              case SLOT_DETAIL:
-@@ -1263,12 +1462,31 @@ struct Inventory
+@@ -1263,12 +1471,33 @@ struct Inventory
                  OPTION_BAR(STR_OPT_DETAIL_GAMMA, gSettings.video_gamma << 4);
                  OPTION_SWITCH(STR_OPT_DETAIL_FPS, gSettings.video_fps);
                  OPTION_SWITCH(STR_OPT_DETAIL_VSYNC, gSettings.video_vsync);
@@ -2985,9 +2996,11 @@ index 4689809..e5415e8 100755
 +            #if defined(CD32X_SD) && !defined(CD32X_SDX)
 +                {
 +                    extern int32 sndSets();
-+                    if (sndSets()) {                /* V9: Off, Low, Medium, High */
++                    extern int32 sndCdThere();
++                    int32 cd = sndCdThere();
++                    if (sndSets() || cd) {          /* V9: Off, Low, Medium, High; V12: CD */
 +                        optionsHeight += 18;
-+                        OPTION(OPT_VALUE, STR_OPT_SOUND_MUSIC, gSettings.audio_music ? 3 - gSettings.audio_musq : 0);
++                        OPTION(OPT_VALUE, STR_OPT_SOUND_MUSIC, !gSettings.audio_music ? 0 : (cd && !gSettings.audio_cdoff) ? 4 : 3 - gSettings.audio_musq);
 +                    } else {
 +                        OPTION_SWITCH(STR_OPT_SOUND_MUSIC, gSettings.audio_music);
 +                    }
@@ -2998,7 +3011,7 @@ index 4689809..e5415e8 100755
                  break;
              }
              case SLOT_CONTROLS:
-@@ -1306,6 +1524,19 @@ struct Inventory
+@@ -1306,6 +1535,19 @@ struct Inventory
  
          int32 w = optionsWidth;
          int32 h = optionsHeight;
@@ -3018,7 +3031,7 @@ index 4689809..e5415e8 100755
          int32 y = (FRAME_HEIGHT - h) / 2 - 12;
  
          renderFill((FRAME_WIDTH - w) / 2 + 1, y + 1, w - 2, h - 2, 25, 2);
-@@ -1315,7 +1546,7 @@ struct Inventory
+@@ -1315,7 +1557,7 @@ struct Inventory
          h = 18;
          y += 2;
  
@@ -3027,19 +3040,19 @@ index 4689809..e5415e8 100755
          {
              const Option &opt = options[i];
  
-@@ -1353,6 +1584,11 @@ struct Inventory
+@@ -1353,6 +1595,11 @@ struct Inventory
  
                  case OPT_VALUE:
                  {
 +                #if defined(CD32X_SD) && !defined(CD32X_SDX)
-+                    static const char* const qn[4] = { "Off", "Low", "Medium", "High" };   /* V9: Sound > Music */
++                    static const char* const qn[5] = { "Off", "Low", "Medium", "High", "CD" };   /* V9: Sound > Music */
 +                    drawText(-FRAME_WIDTH / 2 - 8, y + 16, STR[opt.str], TEXT_ALIGN_RIGHT);
-+                    drawText(44, y + 16, qn[opt.value & 3], TEXT_ALIGN_CENTER);
++                    drawText(44, y + 16, qn[opt.value > 4 ? 0 : opt.value], TEXT_ALIGN_CENTER);
 +                #endif
                      break;
                  }
  
-@@ -1361,6 +1597,25 @@ struct Inventory
+@@ -1361,6 +1608,25 @@ struct Inventory
                      drawText(0, y + 16, STR[opt.str], TEXT_ALIGN_CENTER);
                      break;
                  }
@@ -10674,10 +10687,10 @@ index 0000000..6792fe8
 +        sfxPush(SFX_OP_STOPALL << 30);
 +}
 diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
-index 2512df5..dca71b3 100755
+index 2512df5..7e34d3a 100755
 --- a/src/platform/32x/sound.cpp
 +++ b/src/platform/32x/sound.cpp
-@@ -1,5 +1,468 @@
+@@ -1,5 +1,557 @@
  #include "common.h"
  
 +#ifdef CD32X
@@ -10697,7 +10710,7 @@ index 2512df5..dca71b3 100755
 +#define SND_TRACK_FIRST     2
 +#define SND_TRACK_LAST      84      /* OL-11: 60 + level = the level's own music (UB-1: up to 84) */
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
-+#define SND_GRACE           6       /* SD-1: the core plays at once */
++#define SND_GRACE           (sndCdOn ? 45 : 6)      /* SD-1: the core plays at once; V12: the drive seeks first */
 +#else
 +#define SND_GRACE           180     /* ~3 s: the drive seeks before it reports "playing" */
 +#endif
@@ -10724,8 +10737,71 @@ index 2512df5..dca71b3 100755
 +static uint32 sndLines = 0;         /* the Genesis' lines the pieces took since ... */
 +static int32  sndLineT0 = 0;        /* ... this frame */
 +extern int32 gFrameIndex;
-+void sndSdStop() { fxMusicOff(); sndStrm = false; gSndMs = -1; }
 +static bool sndStart(uint16 t, bool now);
++
++/* V12 (the owner, 29 Dec 2026: the PRO's first version played its music from the disc, and the game is to use both): with the
++   music disc in a Sega CD the music is the disc's, as on the disc version; without one, or with Sound > Music on High, Medium
++   or Low, the SD card's.  The disc is known by its tracks: 1 to 58 or more (tools/make_music_cd.py's, the CD32X game's own).
++   The drive needs some seconds after the power comes on: a track asked for in that time waits here (sndCdPoll, with the
++   pad commands) and plays from the disc once the drive is ready, or from the SD card when it says there is none */
++static bool   sndCdOn = false;      /* the drive plays the track sndCdT0 */
++static uint16 sndCdT0 = 0;          /* ... as COMM2: the track, bit 15 once */
++static uint16 sndCdT = 0;           /* a track that waits for the drive; 0 none */
++static int32  sndCdWait = 0;
++static int32  sndCdHas = -1;        /* the last answer: 0 no music disc, 1 there, 2 the drive is on its way; -1 not asked, -2 no Sega CD */
++static uint16 sndCdSt = 0;          /* the drive: 1 playing, 3 scanning, 8 seeking */
++static void sndAsk(uint16 cmd)
++{
++    MARS_SYS_COMM0 = cmd;
++    for (int32 n = 0; n < 4000000 && MARS_SYS_COMM0 != 0; n++)
++        for (volatile int32 k = 0; k < 64; k++) {}
++}
++static int32 sndCdDisc()
++{
++    if (sndCdHas == -2)
++        return 0;
++    *(volatile uint16 *)0x2000402C = 0x00FF;
++    sndAsk(49);
++    uint16 st = *(volatile uint16 *)0x2000402C, tr = *(volatile uint16 *)0x20004028;
++    sndCdSt = st;
++    if (st == 0xFF)      { sndCdHas = -2; return 0; }
++    if (st & 0x80)       sndCdHas = 2;
++    else if (st == 0x40 || st == 0x10) sndCdHas = 0;
++    else                 sndCdHas = ((tr >> 8) == 1 && (tr & 0xFF) >= 58) ? 1 : 0;
++    return sndCdHas;
++}
++int32 sndCdThere()                  /* for the Music row: asked again at most once a second */
++{
++    static int32 t0 = -1000;
++    if (sndCdHas != -2 && (uint32)(gFrameIndex - t0) > 60) { t0 = gFrameIndex; sndCdDisc(); }
++    return sndCdHas == 1;
++}
++static void sndCdPlay(uint16 t)
++{
++    sndCdT = 0; sndCdT0 = t & 0x80FF; sndCdOn = true;
++    MARS_SYS_COMM2 = (uint16)(sndCdT0 | 0x0400);
++    sndAsk(SND_CMD_PLAY);
++}
++void sndSdStop()
++{
++    if (sndCdOn) { sndCdOn = false; sndAsk(SND_CMD_STOP); }
++    sndCdT = 0;
++    fxMusicOff(); sndStrm = false; gSndMs = -1;
++}
++static void sndCdPoll()
++{
++    if (!sndCdT || (++sndCdWait & 7))
++        return;
++    uint16 t = sndCdT;
++    int32 d = sndCdDisc();
++    if (d == 1)
++        sndCdPlay(t);
++    else if (d == 0 || sndCdWait > 1200)
++    {
++        sndCdT = 0;
++        if (fxThere()) sndStart(t, true);
++    }
++}
 +void sndFeed()
 +{
 +    if (!sndStrm)
@@ -10844,8 +10920,23 @@ index 2512df5..dca71b3 100755
 +        /* the title, and a looping track (a level's ambience: it starts as the level does, with loads near): 384 KB
 +           first; a track that plays once starts in play: 64 KB, the rest a piece a frame */
 +        bool now = (gLevelID == LVL_TR1_TITLE) || (t & 0x8000) == 0;
-+        if (!fxThere()) return;                     /* no mega-pro.rbf (kit 6) beside the ROM: no music */
++        if (!gSettings.audio_cdoff && sndCdHas != -2)       /* V12: the disc's, when it is there */
++        {
++            int32 d = sndCdDisc();
++            if (d)
++            {
++                bool cd = sndCdOn;
++                sndCdOn = false;                    /* (a track of the disc after another: 'P' stops the one before) */
++                sndSdStop();
++                sndCdOn = cd;
++                if (d == 1) { sndCdPlay(t); return; }
++                if (cd) sndSdStop();
++                sndCdT = t & 0x80FF; sndCdT0 = sndCdT; sndCdWait = 0;
++                return;
++            }
++        }
 +        sndSdStop();
++        if (!fxThere()) return;                     /* no mega-pro.rbf (kit 6) beside the ROM: no music */
 +        sndStart(t, now);
 +        return;
 +    }
@@ -11062,6 +11153,7 @@ index 2512df5..dca71b3 100755
 +void sndPump(uint16 state)          /* SD-1: after every pad command (V4: the stream's next piece) */
 +{
 +    (void)state;
++    sndCdPoll();
 +    sndFeed();
 +}
 +#endif
@@ -11069,11 +11161,11 @@ index 2512df5..dca71b3 100755
 +#ifdef SD_CORE
 +void sndSetChanged()                /* V9: Sound > Music picked another set - the track from its start in that one */
 +{
-+    if (sndStrm)
++    uint16 t = sndStrm ? sndStrmT : (sndCdOn || sndCdT) ? sndCdT0 : 0;      /* (V12: the disc's, or for the disc's) */
++    if (t)
 +    {
-+        uint16 t = sndStrmT;
-+        sndSdStop();
-+        sndStart(t, true);
++        MARS_SYS_COMM2 = t & 0x80FF;
++        sndCmd(SND_CMD_PLAY);
 +    }
 +}
 +#endif
@@ -11112,7 +11204,17 @@ index 2512df5..dca71b3 100755
 +        return true;
 +    }
 +#ifdef SD_CORE
-+    if (fxMusicPlaying())        /* SD-1: on its way in, or the sound core's own "music plays" */
++    if (sndCdT)                  /* V12: it waits for the drive */
++        return true;
++    if (sndCdOn)
++    {
++        static int32 ask = 0;
++        if ((ask++ & 7) == 0) sndCdDisc();
++        if ((sndCdSt == 0x01 || sndCdSt == 0x03 || sndCdSt == 0x08 || (sndCdSt & 0x80) != 0) && sndCdSt != 0xFF)
++            return true;
++        sndCdOn = false;
++    }
++    else if (fxMusicPlaying())   /* SD-1: on its way in, or the sound core's own "music plays" */
 +        return true;
 +#elif defined(CD32X_SDX)
 +    /* SD-1, the X series: the Sega CD's drive through the 68000 (command 49), asked every 8th frame */
@@ -11146,7 +11248,7 @@ index 2512df5..dca71b3 100755
  void sndInit()
  {
      // TODO
-@@ -49,3 +512,5 @@ void sndFill(uint8* buffer, int32 count)
+@@ -49,3 +601,5 @@ void sndFill(uint8* buffer, int32 count)
  {
      // TODO
  }
@@ -11249,15 +11351,15 @@ index 491799c..ad8b2f3 100755
 +
          .align  4
 diff --git a/src/platform/32x/src-md/main.c b/src/platform/32x/src-md/main.c
-index 563c8be..738027c 100755
+index 563c8be..0278c97 100755
 --- a/src/platform/32x/src-md/main.c
 +++ b/src/platform/32x/src-md/main.c
 @@ -118,7 +118,11 @@ uint16_t InitCD(void)
  
  int main(void)
  {
-+#ifdef OLSDX
-+    cd_ok = InitCD();   /* OpenLara32X_SDFX on the X series: the music is CD audio (Mode 1) */
++#ifdef OLSD
++    cd_ok = InitCD();   /* OpenLara32X_SDFX: CD audio (Mode 1) - the X series' music; V12: the PRO's too, with the disc in */
 +#else
      cd_ok = 0; //InitCD();
 +#endif

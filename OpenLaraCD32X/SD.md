@@ -58,6 +58,23 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
 
+## The music from the disc again, beside the SD card's (V12, 29 Dec 2026)
+
+The owner: "the game is designed to use both", "the pro version started out loading everything from the disk and then playing music" -
+the EDCD version of October did; the SD card versions V1-V11 never started the Sega CD. V12 does, as DOOM32X_SDFX on the PRO:
+
+- With **the music disc in a Sega CD** the music is the disc's (Mode 1, CD audio: `src-md/main.c` `InitCD`, `cd.s`, as on the X series),
+  and nothing of a track is read from the SD card. With no Sega CD, an empty tray or another disc it is the SD card's, as before.
+- The disc is known by its tracks: the first is 1, the last 58 or more - `tools/make_music_cd.py`'s and the CD32X game's own have 59, DOOM's
+  music disc 26.
+- `sd/ol_sd.c`: 45 with bit 10 plays the disc's track, 54 stops it, 49 gives the drive's state and the disc's first and last track.
+  `sound.cpp` asks 49 before each track. A track asked for while the drive still starts waits (`sndCdPoll`), then plays from the disc, or
+  from the SD card if there is none.
+- Sound > Music has **CD** after High when the disc is there; another choice keeps to the SD card (`gSettings.audio_cdoff`, a spare bit).
+- In ares: no Sega CD, an empty tray and DOOM's disc - the SD card's music; the music disc (test tones) - the title, Caves, three more
+  levels, a cut-scene and Lara's Home from the disc, no `MUSnn.BIN` opened; the Music row through all five both ways.
+  **Not on the console yet**: how loud the CD is beside the effects can only be heard there.
+
 ## The music plays on, and costs next to nothing (V11, 29 Dec 2026)
 
 The cart's 512 KB SRAM chip, where the music's ring is, is not the game's memory: while the MCU copies into it both SH2s can

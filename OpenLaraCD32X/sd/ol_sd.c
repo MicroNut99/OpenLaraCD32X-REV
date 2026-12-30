@@ -7,7 +7,8 @@
  *   46  COMM2 = 32 KB chunk (bit 14: ring mode, bit 13: the ring's guard slot) -> the cart, copied by the MCU itself
  *   45  COMM2 = game track -> MUSnn.BIN into the sound core's music memory (bit 14: all of it now; else 32 KB with
  *       every command 48, so the game never stops for it); COMM12 = 0 found
- *   48  the pad in COMM8, the music's load in COMM10 (1 loading, 2 loaded, 3 failed)          52  the Genesis display on / off          53, 54: nothing to do here
+ *   48  the pad in COMM8          52  the Genesis display on / off          53  nothing to do here
+ *   49 / 54  the Sega CD's drive and disc / its music stopped (V12)
  *   57 / 58  a word of the 4 KB save buffer out / in (COMM2 = word, COMM8 = value)
  *   61 / 62  the buffer to / from a save piece: OPENLARA.SAV on the card (below: "the saves")
  *
@@ -350,6 +351,24 @@ static const char *f_name(uint16_t f, uint16_t *pslot)
     return name;
 }
 
+extern uint16_t cd_ok;                  /* main.c: the Sega CD answered */
+static void cd_do(uint8_t c) SD_ATTR;
+/* a command to the Sega CD's Sub-CPU program (cd.s): wait until it is ready, the command, its answer, acknowledged.
+   Two commands in a row with no answer: it is gone, no more music (each wait has its limit, about two seconds) */
+static uint8_t  cd_late = 0;
+static void cd_do(uint8_t c)
+{
+    uint32_t n;
+    for (n = 0; n < 400000UL && *(vu8 *)0xA1200F; n++) { }
+    *(vu8 *)0xA1200E = c;
+    for (n = 0; n < 400000UL && !*(vu8 *)0xA1200F; n++) { }
+    *(vu8 *)0xA1200E = 0;
+    if (n < 400000UL)
+        cd_late = 0;
+    else if (++cd_late > 1)
+        cd_ok = 0;
+}
+
 #ifndef OLSDX
 /* ======== the Mega EverDrive PRO: the card through the cart's MCU ======== */
 /* 38: COMM2 = the file's number */
@@ -600,6 +619,38 @@ static void c_sets(void)
     COMM12 = 0x4D00 | mask;
 }
 
+/* V12 (the owner, 29 Dec 2026: the PRO's first version loaded everything from the disc and then played its music; the game
+   is to use both): the music from a disc in the Sega CD, started in Mode 1 at the power-on (main.c InitCD, cd.s - as on the X
+   series).  The SH2 asks for the drive's state (49) before it asks for a track (45 with bit 10), so nothing waits here:
+     49  COMM12 = the BIOS status word's high byte (80 not ready yet, 40 open, 10 no disc, 01 playing, FF no Sega CD),
+         COMM8 = the disc's first and last track
+     54  the disc stopped, if it was started */
+static uint8_t cd_on = 0;
+static void c_disc(void) SD_ATTR;
+static void c_stop(void) SD_ATTR;
+static void c_status(void) SD_ATTR;
+static void c_disc(void)
+{
+    if (!cd_ok) { COMM12 = 0x8000; return; }
+    *(vu16 *)0xA12010 = COMM2 & 0xFF;
+    *(vu8 *)0xA12012 = (COMM2 & 0x8000) ? 0 : 1;            /* once / repeat */
+    cd_do('P');
+    cd_on = 1;
+    COMM12 = 0;
+}
+static void c_stop(void)
+{
+    if (cd_ok && cd_on)
+        cd_do('S');
+    cd_on = 0;
+}
+static void c_status(void)
+{
+    if (cd_ok) cd_do('D');
+    COMM8 = cd_ok ? *(vu16 *)0xA12022 : 0;
+    COMM12 = cd_ok ? *(vu8 *)0xA12020 : 0xFF;
+}
+
 static void c_music(void)
 {
     uint16_t sr, t = COMM2 & 0xFF, q = (COMM2 >> 8) & 3, now = COMM2 & 0x4000, once = COMM2 & 0x8000;
@@ -610,6 +661,7 @@ static void c_music(void)
     ms_on = 0;
     COMM8L = 0;
     if ((COMM2 & 0x3FFF) == 0x3FFE) { c_sets(); return; }
+    if (COMM2 & 0x0400) { c_disc(); return; }               /* V12: from the disc in the Sega CD */
     if (t > 99) { COMM12 = 0x400; return; }
     d_music[2] = q == 1 ? 'M' : q == 2 ? 'L' : 'S';         /* the set: bits 9-8 of the track */
     {
@@ -820,7 +872,6 @@ static char sd_folder[] SD_DATA = "/OpenLara32X_SDFX_X5";
 #else
 static char sd_folder[] SD_DATA = "/OpenLara32X_SDFX_X7";
 #endif
-extern uint16_t cd_ok;                  /* main.c: the Sega CD answered */
 #include "ol_x7.h"
 
 static int8_t   x_ready = 0;            /* 1 the card and the folder are there, -1 they are not */
@@ -831,7 +882,6 @@ static uint16_t x_tmp[2048] = { 1 };    /* 8 sectors: the read loop's test, a sa
 static uint8_t  p14[4096] = { 1 };      /* save piece 14 (what is loaded in the cart): true only while the power is on */
 
 static int x_start(void) SD_ATTR;
-static void cd_do(uint8_t c) SD_ATTR;
 static void c_status(void) SD_ATTR;
 static void c_stop(void) SD_ATTR;
 static void sv_find(void) SD_ATTR;
@@ -918,22 +968,6 @@ static void c_chunk(void)
             fail(46, c, k);
     }
     COMM12 = bad | (ring ? 0x100 : 0);
-}
-
-/* a command to the Sega CD's Sub-CPU program (cd.s): wait until it is ready, the command, its answer, acknowledged.
-   Two commands in a row with no answer: it is gone, no more music (each wait has its limit, about two seconds) */
-static uint8_t  cd_late = 0;
-static void cd_do(uint8_t c)
-{
-    uint32_t n;
-    for (n = 0; n < 400000UL && *(vu8 *)0xA1200F; n++) { }
-    *(vu8 *)0xA1200E = c;
-    for (n = 0; n < 400000UL && !*(vu8 *)0xA1200F; n++) { }
-    *(vu8 *)0xA1200E = 0;
-    if (n < 400000UL)
-        cd_late = 0;
-    else if (++cd_late > 1)
-        cd_ok = 0;
 }
 
 /* X V2: the drive needs some seconds after the power comes on (DRVINIT: it spins the disc up and reads its table of
@@ -1100,12 +1134,10 @@ void ol_cmd(uint16_t c)
             cd_next();
 #endif
     }
-#ifdef OLSDX
     else if (c == 54)
         c_stop();
     else if (c == 49)
         c_status();
-#endif
     else if (c == 38)
         c_open();
     else if (c == 46)

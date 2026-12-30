@@ -1,11 +1,14 @@
 # OpenLara32X_SDFX @VERSION@ - player's readme
 
-OpenLara (Tomb Raider) for the Sega 32X, played from the Mega EverDrive PRO's SD card. No disc, no Sega CD.
+OpenLara (Tomb Raider) for the Sega 32X, played from the Mega EverDrive PRO's SD card. No disc and no Sega CD needed;
+with the music disc in a Sega CD the music is real CD audio.
 
 ## What you need
 
 A Sega Genesis / Mega Drive, a 32X and a **Mega EverDrive PRO**. Only that cart: the game uses its SD card commands
 and its FPGA.
+
+If you like, a Sega CD / Mega CD with the music disc (`OpenLara32X_MUSIC_CD.cue`, or your OpenLara CD32X game disc) in it.
 
 ## Setup
 
@@ -41,12 +44,12 @@ Each folder has its own `README.TXT`.
 
 ## Sound
 
-- **Music** through the cart's FPGA, streamed while you play; it keeps playing while a level loads. Sound > Music, left
-  and right:
+- **Music**, playing on while a level loads. Sound > Music, left and right:
 
   | Choice | What plays |
   |---|---|
-  | High | `MUS\`: stereo, 44,100 Hz, 8-bit ADPCM |
+  | CD | the music disc in the Sega CD. Offered, and chosen by itself, when that disc is in the drive |
+  | High | `MUS\`: stereo, 44,100 Hz, 8-bit ADPCM, from the SD card through the cart's FPGA |
   | Medium | `MUM\`: the same tracks at 22,050 Hz, 8-bit ADPCM - half the data |
   | Low | `MUL\`: the same tracks at 22,050 Hz, 4-bit ADPCM - a quarter of the data |
   | Off | no music |
@@ -56,7 +59,7 @@ Each folder has its own `README.TXT`.
 
 ## Good to know
 
-- With the frame counter on (Detail > FPS) two more numbers show under it while music plays: the milliseconds a
+- With the frame counter on (Detail > FPS) two more numbers show under it while music plays from the SD card: the milliseconds a
   second the game gave to the music, and a counter that should stay at 0.
 - A PC cannot play the `.BIN` music files. To make your own from WAV files:
   https://github.com/MicroNut99/SDCard-DeepStorage/blob/main/rbf/MUSIC.md
