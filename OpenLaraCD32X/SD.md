@@ -4,11 +4,11 @@ OpenLara CD32X v1.8 with **no Sega CD and no boot stack**: one 4 MB `.32x` start
 and a folder on the SD card. The levels, the pictures, the movies, the music and the saves come from the card while
 the game runs. Built on the findings of SDCard-DeepStorage (`medpro/`, `doom32xsd/`).
 
-**State: V4 (the PRO: the music streamed, stereo at 44,100 Hz, kit 6) runs on the console - 25 Dec 2026: City of Vilcabamba from the card with its music, 10-16 frames a second, 15-18 ms a second for the music, 0 samples held, a save kept over a power-off. V5 (8-bit music, kit 7) runs on the console too (27 Dec 2026: below). X V1 (the X series): the ares emulator only.**
+**State: V4 (the PRO: the music streamed, stereo at 44,100 Hz, kit 6) runs on the console - 25 Dec 2026: City of Vilcabamba from the card with its music, 10-16 frames a second, 15-18 ms a second for the music, 0 samples held, a save kept over a power-off. V5 (8-bit music, kit 7) runs on the console too (27 Dec 2026: below). The X series (X V2, for the X5 and X7): the ares emulator only.**
 
 ```
 VERSION=V1 bash build_sd.sh             ->  sd_out/OpenLara32X_SDFX/      the Mega EverDrive PRO
-SDCART=X VERSION=V1 bash build_sd.sh    ->  sd_out_x/OpenLara32X_SDFX/    the Mega EverDrive X series (below)
+SDCART=X VERSION=V2 bash build_sd.sh    ->  sd_out_x/OpenLara32X_SDFX/    the Mega EverDrive X series, X5 and X7 (below)
 ```
 Copy the folder to the card's root.
 
@@ -242,32 +242,58 @@ Banks 28-31 are never used.
 | `sd/sdfx.h` | the sound core's commands |
 | `tools/ol_sd_rom.py` | the 4 MB cartridge and its header |
 | `tools/ol_sd_music.py`, `tools/ol_ima_enc.c` | the music files |
+| `tools/make_music_cd.py` | the X series' music disc |
+| `PLAYERS_README.md`, `PLAYERS_README_X.md` | the player's readmes, copied into the card's folder |
 | `tools/ol_sd_lint.py` | the build check |
 
 The disc build (`build.sh`) is as before: with the patch applied it builds the same game (checked in ares: the EDCD
 launcher reaches the title).
 
-## The Mega EverDrive X series (`SDCART=X`)
+## The Mega EverDrive X series, X5 and X7 (`SDCART=X`)
 
 These carts have no MCU for a game and no FPGA core a game can load. The same engine, the same commands; the 68000
-answers them another way (`sd/ol_sd.c` under `OLSDX`, `sd/ol_x7.h`):
+answers them another way (`sd/ol_sd.c` under `OLSDX`, `sd/ol_x7.h`). **One `.32x` for both carts**: it uses the game's own
+4 MB (banks 0-7) and nothing above, and the two carts have the same registers (SDCard-DeepStorage `xseries/x5probe`, the
+owner's X5, 29 Dec 2026).
 
 | | The PRO | The X series |
 |---|---|---|
-| The card | the MCU's file commands | **SPI, FAT32 by the game** - DOOM32X_SDFX's X7 code (ran on the owner's X7: 202 KB/s) |
-| A 32 KB chunk into the cart | the MCU's own copy, 8 ms | 64 sectors read straight into the cart (window 1, W on): about 160 ms |
-| A level | about 2 s | about 8-10 s |
-| Movies | all, streamed | **only those that fit the cart whole** (under 1.94 MB: CORE, ESCAPE, MANSION, PYRAMID). The card is too slow to stream one while it plays; the others are left out, without a message |
-| Music | the sound core | **CD audio from a Sega CD** (Mode 1: the engine's own `InitCD` and `cd.s`): the OpenLara CD32X disc in the drive, disc track N = game track N. No Sega CD or no disc: no music |
+| The card | the MCU's file commands | **SPI, FAT32 by the game** - DOOM32X_SDFX's X7 code. The fast loop: 829 KB/s on the owner's X5; not measured on an X7 (its probe's slower loop: 202 KB/s) |
+| A 32 KB chunk into the cart | the MCU's own copy, 8 ms | 64 sectors read straight into the cart (window 1, W on) |
+| A level | about 2 s | about 3.5 s in ares |
+| Movies | all, streamed | all, streamed (X V2) |
+| Music | the sound core | **CD audio from a Sega CD** (Mode 1: the engine's own `InitCD` and `cd.s`), disc track N = game track N. No Sega CD or no disc: no music |
+| Effects | the sound core's voices | the 32X's PWM mixer (the CD version's) |
 | Saves | `OPENLARA.SAV` through the MCU | `OPENLARA.SAV`'s own sectors: read when asked, written in place - only a sector that changed, then read back. The file must carry its mark at 0xF000 (`tools/ol_sd_rom.py --sav`), or nothing is written |
-| Header | `J6`, no save RAM entry | `J6CM` and the 32 KB save RAM entry, as the X7 probe that ran on the console |
+| Header | `J6`, no save RAM entry | `J6CM` and the 32 KB save RAM entry, as the probes that ran on the X7 and the X5 |
 | CTRL0 | 0x8000 / 0xA000 | 0xC000 / 0xE000 (the X bit) |
 
-Only the 4 MB of the game's own banks are used: nothing above bank 7.
-**New on the console with the X build:** the Sega CD started in Mode 1 by the engine's own code, and a sector write
-to the card (DOOM32X_SDFX's X7 build has the same write; its console result is not known here).
+**The music disc** (`tools/make_music_cd.py <music_map.txt> <soundtrack_wav> <out>`): a plain audio CD, `.cue` + `.bin`, 59
+tracks, no data track (the game is on the sdcard). Track 1 is 4 s of silence so that the numbers fit. `--check <cue> <the
+CD32X game's cue>` compares it with the game disc: the owner's, 35:43 long, has all 58 tracks sample for sample as his v1.8
+disc, which runs on the console. The v1.8 disc itself does as well.
+
+**X V2 (29 Dec 2026)**, the owner: "for open lara we should prepare X5 and X7 versions with proper CDDA music isos for the
+SegaCD". What is new since X V1:
+
+- V7's logo movie at the start and the alpha page gone, V8's folders (`PKD/`, `ROQ/`, `RAW/`; X V1's flat folder works too),
+  V10's movie sound.
+- **Every movie plays**: ring mode for command 46. The movies need 85-122 KB/s (165 at most over 4 s). In ares, CAFE and
+  SNOW whole before the Caves; the sound's delay in CAFE grows by 0.8 ms a second, steadily, as on the PRO.
+- The read loop is also tried the way a level goes, from the port straight into the cart, and read back
+  (`x_calibrate`): the probes had measured it into work RAM only. A loop that is wrong there is not used.
+- The loading bar moves every 8th chunk: its two page swaps took longer than the chunk.
+- **A fault found with the logo movie**: it stops "the music" while the drive still spins up and reads the disc's table of
+  contents (the BIOS' DRVINIT), which cancels that - in ares the title had its music 10 s late with the audio disc and never
+  with the game disc. Now nothing is stopped that was not started, and a track waits until the drive says it is ready
+  (`cd_next`). A disc put in later is read and plays.
+- In ares (its X7 model, a Sega CD in Mode 1, test tones as tracks): the title's music right after the logo movie, the
+  Caves' and Vilcabamba's own track, looping; a save written (6 sectors), and loaded after a fresh start from the card's
+  image; with no Sega CD at all the game runs without music. ares gives a sector at once, so its times are the 68000's only.
+
+**New on the console with the X build:** the Sega CD started in Mode 1 by the engine's own code, the card read straight into
+the cart's memory, a movie streamed by SPI. (A sector write ran right on the X5: x5probe.)
 
 ## Not done
 
 - Uncompressed CD audio on the PRO (V4: 44,100 Hz stereo, 4-bit ADPCM - a quarter of the disc's data).
-- Streamed movies on the X series.

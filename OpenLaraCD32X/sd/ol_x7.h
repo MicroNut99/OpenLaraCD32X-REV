@@ -6,6 +6,7 @@
  * The X series has no MCU for the game: the card is on an SPI port of the cart's FPGA (krikzz's extended_ssf-v2.txt;
  * measured on the owner's X7: SDCard-DeepStorage xseries/x7sd, run 5D06 - 202 KB/s, the data right):
  *   0xA130E0 data, 0xA130E6 config: bit 0 the card not selected, bits 1 + 2 the 16-bit auto-read mode.
+ * On the owner's X5 the same registers, the fast loop (x_fast 3: 829 KB/s) and a sector write (CMD24) ran right (xseries/x5probe, 29 Dec 2026).
  * RULES (each one learned on the console): the port answers with RV = 1 only, the 68000's interrupts off, both SH2s
  * parked; with RV = 1 NOTHING may read the cart; every wait has a limit; W (CTRL0 0xE000) is on only inside one call.
  * One stream of sectors (CMD18) serves everything: st_seek(sector, word) goes on from where it is when it can.
@@ -458,6 +459,21 @@ static int g_cart(uint32_t lba, uint16_t bank, uint32_t off, uint16_t n)
     return r;
 }
 
+/* X V2: n words of the cart (window 1 = bank, from byte off of it) against a: 1 the same */
+static int g_same(uint16_t bank, uint32_t off, const uint16_t *a, uint16_t n) SD_ATTR;
+static int g_same(uint16_t bank, uint32_t off, const uint16_t *a, uint16_t n)
+{
+    uint16_t sr;
+    volatile uint16_t *p = (volatile uint16_t *)(uintptr_t)(0x080000UL + off);
+    int r = 1;
+    RV_ON(sr);
+    X_CTRL1(bank);
+    while (n--) if (*p++ != *a++) r = 0;
+    X_CTRL1(1);
+    RV_OFF(sr);
+    return r;
+}
+
 /* the fastest read loop this cart and card do right: 8 sectors from lba read slowly, then with each loop, compared */
 static void x_calibrate(uint32_t lba, uint16_t *a, uint16_t *b) SD_ATTR;
 static void x_calibrate(uint32_t lba, uint16_t *a, uint16_t *b)
@@ -480,4 +496,12 @@ static void x_calibrate(uint32_t lba, uint16_t *a, uint16_t *b)
     }
     g_close();
     if (!f) x_fast = 0;
+    /* X V2: the same 8 sectors the way a level goes, from the port straight into the cart (the level slot, bank 4: nothing
+       is there yet), read back: the probes measured that loop into work RAM only.  A loop that is wrong there is not used */
+    for (;;) {
+        ok = !g_cart(lba, 4, 0, 8) && g_same(4, 0, a, 0x800);
+        g_close();
+        if (ok || !x_fast) break;
+        x_fast--;
+    }
 }

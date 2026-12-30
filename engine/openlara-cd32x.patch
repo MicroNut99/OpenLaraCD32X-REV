@@ -1,6 +1,7 @@
-diff -ruN a/src/fixed/camera.h b/src/fixed/camera.h
---- a/src/fixed/camera.h	2026-12-27 09:30:23.402099978 -0800
-+++ b/src/fixed/camera.h	2026-12-27 09:30:23.555152140 -0800
+diff --git a/src/fixed/camera.h b/src/fixed/camera.h
+index fc4b271..dca31bd 100755
+--- a/src/fixed/camera.h
++++ b/src/fixed/camera.h
 @@ -3,6 +3,10 @@
  
  #include "common.h"
@@ -22,7 +23,7 @@ diff -ruN a/src/fixed/camera.h b/src/fixed/camera.h
      switch (gLevelID)
      {
          case LVL_TR1_CUT_1:
-@@ -72,7 +79,17 @@
+@@ -72,7 +79,17 @@ void Camera::updateCinematic()
  
      if (timer >= level.cameraFramesCount) {
          timer = level.cameraFramesCount - 1;
@@ -41,7 +42,7 @@ diff -ruN a/src/fixed/camera.h b/src/fixed/camera.h
      }
  }
  
-@@ -408,6 +425,8 @@
+@@ -408,6 +425,8 @@ void Camera::lookAt(int32 offset)
      mode = CAMERA_MODE_LOOK;
  }
  
@@ -50,7 +51,7 @@ diff -ruN a/src/fixed/camera.h b/src/fixed/camera.h
  void Camera::update()
  {
      if (mode == CAMERA_MODE_FREE)
-@@ -507,7 +526,24 @@
+@@ -507,7 +526,24 @@ void Camera::update()
      vec3i dir = target.pos - view.pos;
      anglesFromVector(dir.x, dir.y, dir.z, angle.x, angle.y);
  
@@ -76,10 +77,11 @@ diff -ruN a/src/fixed/camera.h b/src/fixed/camera.h
  }
  
  void Camera::toCombat()
-diff -ruN a/src/fixed/common.h b/src/fixed/common.h
---- a/src/fixed/common.h	2026-12-25 01:04:28.510651522 -0800
-+++ b/src/fixed/common.h	2026-12-27 16:58:10.832946871 -0800
-@@ -444,7 +444,11 @@
+diff --git a/src/fixed/common.h b/src/fixed/common.h
+index a7d39f1..9b467b3 100755
+--- a/src/fixed/common.h
++++ b/src/fixed/common.h
+@@ -444,7 +444,11 @@ extern uint8* vramPtr;
  #define MAX_MESHES          512
  #define MAX_STATIC_MESHES   50
  #define MAX_CAMERAS         16
@@ -91,7 +93,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  #define MAX_TEXTURES        1536
  #define MAX_SPRITES         180
  #define MAX_FACES           1920
-@@ -926,7 +930,7 @@
+@@ -926,7 +930,7 @@ struct Room {
      uint8 _reserved;
      bool visible;
  
@@ -100,7 +102,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
      void reset();
  
      void add(ItemObj* item);
-@@ -1099,6 +1103,7 @@
+@@ -1099,6 +1103,7 @@ struct FixedCamera {
  #define ITEM_FLAGS_MASK_SHIFT       9
  #define ITEM_FLAGS_MASK_ALL         31
  
@@ -108,7 +110,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  #define ITEM_FLAG_GRAVITY           (1 << 1)
  #define ITEM_FLAG_ACTIVE            (1 << 2)
  #define ITEM_FLAG_STATUS            (3 << ITEM_FLAGS_STATUS_SHIFT)
-@@ -1397,7 +1402,9 @@
+@@ -1397,7 +1402,9 @@ struct Nav
  {
      struct Cell
      {
@@ -118,7 +120,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
          uint16 weight;
          uint16 end;
          uint16 next;
-@@ -1405,6 +1412,12 @@
+@@ -1405,6 +1412,12 @@ struct Nav
  
      Cell cells[MAX_BOXES];
      uint32 cellsCount;
@@ -131,7 +133,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  
      uint32 zoneType;
      uint32 weight;
-@@ -1555,7 +1568,9 @@
+@@ -1555,7 +1568,9 @@ struct ExtraInfoLara
  
      int16 ammo[WEAPON_MAX]; // TODO make global
  
@@ -142,7 +144,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  
      uint16 lastInput;
      int8 healthTimer;
-@@ -1754,6 +1769,7 @@
+@@ -1754,6 +1769,7 @@ struct Settings
      uint8 video_gamma:5;
      uint8 video_fps:1;
      uint8 video_vsync:1;
@@ -150,7 +152,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  };
  
  #define FD_SET_END(x,end)   ((x) |= ((end) << 15))
-@@ -2479,6 +2495,29 @@
+@@ -2479,6 +2495,29 @@ enum StringID {
      , STR_TR3_CITY
      , STR_TR3_CHAMBER
      , STR_TR3_STPAUL
@@ -180,7 +182,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  
      , STR_MAX
  };
-@@ -2862,8 +2901,23 @@
+@@ -2862,8 +2901,23 @@ bool useSwitch(ItemObj* item, int32 timer);
  bool useKey(ItemObj* item, ItemObj* lara);
  bool usePickup(ItemObj* item);
  
@@ -204,7 +206,7 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  bool gameSave();
  bool gameLoad();
  
-@@ -2893,6 +2947,9 @@
+@@ -2893,6 +2947,9 @@ int32 osGetSystemTimeMS();
  bool osSaveSettings();
  bool osLoadSettings();
  bool osCheckSave();
@@ -214,10 +216,11 @@ diff -ruN a/src/fixed/common.h b/src/fixed/common.h
  bool osSaveGame();
  bool osLoadGame();
  void osJoyVibrate(int32 index, int32 L, int32 R);
-diff -ruN a/src/fixed/draw.h b/src/fixed/draw.h
---- a/src/fixed/draw.h	2026-12-27 09:30:23.403009447 -0800
-+++ b/src/fixed/draw.h	2026-12-27 09:30:23.555247344 -0800
-@@ -918,6 +918,19 @@
+diff --git a/src/fixed/draw.h b/src/fixed/draw.h
+index f65c490..5acb155 100755
+--- a/src/fixed/draw.h
++++ b/src/fixed/draw.h
+@@ -918,6 +918,19 @@ void drawFPS()
      char buf[32];
      int2str(fps, buf);
      drawText(2, 16, buf, TEXT_ALIGN_LEFT);
@@ -237,10 +240,11 @@ diff -ruN a/src/fixed/draw.h b/src/fixed/draw.h
  }
  
  #ifdef PROFILING
-diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
---- a/src/fixed/enemy.h	2026-12-27 09:30:23.403168831 -0800
-+++ b/src/fixed/enemy.h	2026-12-27 09:30:23.555264073 -0800
-@@ -376,7 +376,11 @@
+diff --git a/src/fixed/enemy.h b/src/fixed/enemy.h
+index 4325cac..777627f 100755
+--- a/src/fixed/enemy.h
++++ b/src/fixed/enemy.h
+@@ -376,7 +376,11 @@ struct Enemy : ItemObj
  
      X_INLINE int32 getRandomBox()
      {
@@ -252,7 +256,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
      }
  
      bool checkZone(int16 boxIndex)
-@@ -440,6 +444,65 @@
+@@ -440,6 +444,65 @@ struct Enemy : ItemObj
          return level.zones[gSaveGame.flipped][extraE->nav.zoneType];
      }
  
@@ -318,7 +322,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
      void bite(int32 damage, const vec3i &offset, int32 joint)
      {
          if (!tinfo.target)
-@@ -451,6 +514,21 @@
+@@ -451,6 +514,21 @@ struct Enemy : ItemObj
          tinfo.target->hit(damage, offset, 0);
      }
  
@@ -340,7 +344,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
      void updateLocation()
      {
          Room* oldRoom = room;
-@@ -508,6 +586,8 @@
+@@ -508,6 +586,8 @@ struct Enemy : ItemObj
                  angle.x = angleLerp(angle.x, pitch, ANGLE_1);
  
                  updateRoom();
@@ -349,7 +353,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
              } else {
                  if (pos.y > roomFloor) {
                      pos.y = roomFloor;
-@@ -654,6 +734,7 @@
+@@ -654,6 +734,7 @@ struct Enemy : ItemObj
          }
  
          goalState = updateState();
@@ -357,7 +361,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
  
          animProcess();
  
-@@ -679,6 +760,11 @@
+@@ -679,6 +760,11 @@ struct Enemy : ItemObj
          return goalState;
      }
  
@@ -369,7 +373,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
      virtual void initExtra()
      {
          // empty
-@@ -727,6 +813,107 @@
+@@ -727,6 +813,107 @@ struct Enemy : ItemObj
  struct Doppelganger : Enemy
  {
      Doppelganger(Room* room) : Enemy(room, LARA_MAX_HEALTH, 10, 0, 0) {}
@@ -477,7 +481,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
  };
  
  
-@@ -1194,6 +1381,33 @@
+@@ -1194,6 +1381,33 @@ struct Bat : Enemy
  
  struct Crocodile : Enemy
  {
@@ -511,31 +515,50 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
      Crocodile(Room* room) : Enemy(room, 20, 341, 600, AGGRESSION_LVL_2) {}
  
      virtual void initExtra()
-@@ -1204,8 +1418,111 @@
+@@ -1204,69 +1418,134 @@ struct Crocodile : Enemy
          } else {
              extraE->nav.stepHeight = 20 * 1024;
              extraE->nav.dropHeight = -20 * 1024;
 +            extraE->nav.vSpeed = 32;
          }
      }
-+
+-};
+ 
+-
+-struct Lion : Enemy
+-{
+-    Lion(Room* room) : Enemy(room, 1, 341, 400, AGGRESSION_LVL_2)
 +    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
-+    {
+     {
+-        switch (type)
+-        {
+-            case ITEM_LION_MALE   : health = 30; aggression = AGGRESSION_LVL_MAX; break;
+-            case ITEM_LION_FEMALE : health = 25; break;
+-            case ITEM_PUMA        : health = 40; break;
 +        Enemy::hit(damage, point, soundId);
 +        if (health <= 0) {
 +            int32 anim = (type == ITEM_CROCODILE_LAND) ? ANIM_DEATH_LAND : ANIM_DEATH_WATER;
 +            animSet(level.models[type].animIndex + anim, true);
-+        }
-+    }
-+
+         }
+     }
+ 
+-    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
 +    virtual int32 updateState()
-+    {
+     {
+-        Enemy::hit(damage, point, (type == ITEM_PUMA) ? 0 : SND_HIT_LION);
+-    }
 +        if (health <= 0)
 +            return goalState;
-+
+ 
+-    virtual void initExtra()
+-    {
+-        extraE->nav.stepHeight = 256;
+-        extraE->nav.dropHeight = -1024;
+-    }
+-};
 +        if (nextState == state)
 +            nextState = STATE_NONE;
-+
+ 
 +        if (type != ITEM_CROCODILE_LAND)        // in the water
 +        {
 +            switch (state)
@@ -560,7 +583,10 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +            }
 +            return goalState;
 +        }
-+
+ 
+-struct Gorilla : Enemy
+-{
+-    Gorilla(Room* room) : Enemy(room, 22, 341, 250, AGGRESSION_LVL_MAX) {}
 +        switch (state)
 +        {
 +            case STATE_STOP:
@@ -575,7 +601,13 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                }
 +                break;
 +            }
-+
+ 
+-    virtual void initExtra()
+-    {
+-        extraE->nav.stepHeight = 512;
+-        extraE->nav.dropHeight = -1024;
+-    }
+-};
 +            case STATE_RUN:
 +            {
 +                extraE->maxTurn = ANGLE(6);
@@ -589,7 +621,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                    return STATE_STOP;
 +                break;
 +            }
-+
+ 
 +            case STATE_WALK:
 +            {
 +                extraE->maxTurn = ANGLE(6);
@@ -601,13 +633,19 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                    return STATE_RUN;
 +                break;
 +            }
-+
+ 
+-struct Rat : Enemy
+-{
+-    Rat(Room* room) : Enemy(room, 5, 204, 200, AGGRESSION_LVL_2) {}
 +            case STATE_TURN:
 +            {
 +                tinfo.turn = ANGLE(6);
 +                return tinfo.front ? STATE_WALK : goalState;
 +            }
-+
+ 
+-    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
+-    {
+-        Enemy::hit(damage, point, SND_HIT_RAT);
 +            case STATE_BITE:
 +            {
 +                if (!nextState) {
@@ -619,137 +657,221 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        }
 +
 +        return goalState;
-+    }
+     }
  };
  
  
-@@ -1221,9 +1538,105 @@
-         }
-     }
- 
+-struct Rex : Enemy
++struct Lion : Enemy
+ {
++    Lion(Room* room) : Enemy(room, 1, 341, 400, AGGRESSION_LVL_2)
++    {
++        switch (type)
++        {
++            case ITEM_LION_MALE   : health = 30; aggression = AGGRESSION_LVL_MAX; break;
++            case ITEM_LION_FEMALE : health = 25; break;
++            case ITEM_PUMA        : health = 40; break;
++        }
++    }
++
 +    // ENEMIES-1: lion / lioness / puma behaviour (ported from the full engine)
-+    enum {
+     enum {
+-        HIT_MASK = 0x00003000,  // head
+-        DIST_BITE = 1500,
+-        DIST_WALK = 4096,
+-        DIST_RUN = 5120,
+-        DAMAGE_RUN = 10,
+-        DAMAGE_WALK = 1,
+-        DAMAGE_FATAL = 1000
 +        HIT_MASK        = 0x380066,
 +        DIST_ATTACK     = 1024,
 +        DAMAGE_ATTACK   = 150,
 +        DAMAGE_BITE     = 250,
 +        ANIM_DEATH_LION = 7,
 +        ANIM_DEATH_PUMA = 4
-+    };
-+
-+    enum {
-+        STATE_NONE,
-+        STATE_STOP,
-+        STATE_WALK,
-+        STATE_RUN,
+     };
+ 
+     enum {
+@@ -1274,30 +1553,29 @@ struct Rex : Enemy
+         STATE_STOP,
+         STATE_WALK,
+         STATE_RUN,
+-        STATE_UNUSED,
 +        STATE_ATTACK,
-+        STATE_DEATH,
-+        STATE_ROAR,
+         STATE_DEATH,
+         STATE_ROAR,
+-        STATE_BITE,
+-        STATE_FATAL
 +        STATE_BITE
-+    };
-+
-     virtual void hit(int32 damage, const vec3i &point, int32 soundId)
+     };
+ 
+-    Rex(Room* room) : Enemy(room, 100, 341, 2000, AGGRESSION_LVL_MAX) {}
+-
+-    virtual int32 updateState()
++    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
      {
-         Enemy::hit(damage, point, (type == ITEM_PUMA) ? 0 : SND_HIT_LION);
++        Enemy::hit(damage, point, (type == ITEM_PUMA) ? 0 : SND_HIT_LION);
 +
-+        if (health <= 0) {
+         if (health <= 0) {
+-            return (state == STATE_STOP) ? STATE_DEATH : STATE_STOP;
 +            int32 anim = (type == ITEM_PUMA) ? ANIM_DEATH_PUMA : ANIM_DEATH_LION;
 +            animSet(level.models[type].animIndex + anim + RAND_LOGIC(2), true);
-+        }
+         }
 +    }
-+
+ 
+-        extraE->rotNeck = (extraE->rotHead >>= 1);
+-
+-        if (hitMask)
+-        {
+-            tinfo.target->hit((state == STATE_RUN) ? DAMAGE_RUN : DAMAGE_WALK, _vec3i(0, 0, 0), 0);
+-        }
 +    virtual int32 updateState()
 +    {
 +        if (health <= 0)
 +            return goalState;
-+
+ 
+-        bool walk = (tinfo.canAttack && (tinfo.dist > DIST_BITE) && (tinfo.dist < DIST_WALK)) ||
+-                    (tinfo.behind && !tinfo.front && (mood != MOOD_ESCAPE));
 +        if (nextState == state)
 +            nextState = STATE_NONE;
-+
-+        switch (state)
-+        {
-+            case STATE_STOP:
-+            {
-+                if (nextState)
-+                    return nextState;
+ 
+         switch (state)
+         {
+@@ -1305,20 +1583,21 @@ struct Rex : Enemy
+             {
+                 if (nextState)
+                     return nextState;
+-                if (tinfo.canAttack && (tinfo.dist < DIST_BITE))
+-                    return STATE_BITE;
+-                if ((mood == MOOD_SLEEP) || walk)
 +                if (mood == MOOD_SLEEP)
-+                    return STATE_WALK;
+                     return STATE_WALK;
 +                if (tinfo.front && (hitMask & HIT_MASK))
 +                    return STATE_BITE;
 +                if (tinfo.front && tinfo.dist < DIST_ATTACK)
 +                    return STATE_ATTACK;
-+                return STATE_RUN;
-+            }
-+
-+            case STATE_WALK:
-+            {
-+                extraE->maxTurn = ENEMY_TURN_2;
+                 return STATE_RUN;
+             }
+ 
+             case STATE_WALK:
+             {
+                 extraE->maxTurn = ENEMY_TURN_2;
+-                if ((mood != MOOD_SLEEP) && !walk)
 +                if (mood != MOOD_SLEEP)
-+                    return STATE_STOP;
+                     return STATE_STOP;
+-                if (tinfo.front && (rand_logic() < 0x200))
+-                {
 +                if (rand_logic() < 0x0D) {
-+                    nextState = STATE_ROAR;
-+                    return STATE_STOP;
-+                }
-+                break;
-+            }
-+
-+            case STATE_RUN:
-+            {
+                     nextState = STATE_ROAR;
+                     return STATE_STOP;
+                 }
+@@ -1327,41 +1606,31 @@ struct Rex : Enemy
+ 
+             case STATE_RUN:
+             {
+-                extraE->maxTurn = ENEMY_TURN_4;
+-                if (((tinfo.dist < DIST_RUN) && tinfo.canAttack) || walk)
 +                extraE->maxTurn = ENEMY_TURN_5;
 +                tinfo.tilt = tinfo.turn;
 +                if ((mood == MOOD_SLEEP) ||
 +                    (tinfo.front && tinfo.dist < DIST_ATTACK) ||
 +                    (tinfo.front && (hitMask & HIT_MASK)))
-+                    return STATE_STOP;
+                     return STATE_STOP;
+-                if ((mood != MOOD_ESCAPE) && tinfo.front && (rand_logic() < 0x200))
+-                {
 +                if (mood == MOOD_ESCAPE && rand_logic() < 0x0D) {
-+                    nextState = STATE_ROAR;
-+                    return STATE_STOP;
-+                }
-+                break;
-+            }
-+
+                     nextState = STATE_ROAR;
+                     return STATE_STOP;
+                 }
+-                if (mood == MOOD_SLEEP)
+-                    return STATE_STOP;
+                 break;
+             }
+ 
+-            case STATE_BITE:
 +            case STATE_ROAR:
-+            {
+             {
+-                nextState = STATE_WALK;
+-                if (hitMask & HIT_MASK)
+-                {
+-                    angle.x = 0;
+-                    angle.z = 0;
+-
+-                    tinfo.target->pos = pos;
+-                    tinfo.target->angle = angle;
+-                    tinfo.target->flags &= ~ITEM_FLAG_GRAVITY;
+-                    tinfo.target->hit(DAMAGE_FATAL, _vec3i(0, 0, 0), 0);
+-                    tinfo.target->meshSwap(ITEM_LARA_SPEC, 0xFFFFFFFF);
+-                    tinfo.target->animSet(level.models[ITEM_LARA_SPEC].animIndex + 1, true);
 +                extraE->maxTurn = ENEMY_TURN_2;
 +                break;
 +            }
-+
+ 
+-                    if (tinfo.target->room != room)
+-                    {
+-                        tinfo.target->room->remove(tinfo.target);
+-                        room->add(tinfo.target);
+-                    }
+-
+-                    return STATE_FATAL;
 +            case STATE_ATTACK:
 +            case STATE_BITE:
 +            {
 +                if (!nextState && (hitMask & HIT_MASK)) {
 +                    bite((state == STATE_ATTACK) ? DAMAGE_ATTACK : DAMAGE_BITE, _vec3i(-2, -10, 132), 21);
 +                    nextState = STATE_STOP;
-+                }
-+                break;
-+            }
-+        }
-+
-+        return goalState;
+                 }
+                 break;
+             }
+@@ -1369,44 +1638,91 @@ struct Rex : Enemy
+ 
+         return goalState;
      }
++
++    virtual void initExtra()
++    {
++        extraE->nav.stepHeight = 256;
++        extraE->nav.dropHeight = -1024;
++    }
+ };
  
-     virtual void initExtra()
-@@ -1236,7 +1649,152 @@
  
- struct Gorilla : Enemy
+-struct Raptor : Enemy
++struct Gorilla : Enemy
  {
--    Gorilla(Room* room) : Enemy(room, 22, 341, 250, AGGRESSION_LVL_MAX) {}
 +    // ENEMIES-1: gorilla behaviour (ported from the full engine)
 +    // CLIMB-1: it climbs up a step of more than 384 units (TR1 Ape_Vault): set at the edge,
 +    // facing the wall, with the climb animation, which lifts it up by itself.
-+    enum {
+     enum {
+-        HIT_MASK = 0xFF7C00,  // hands and head
+-
+-        DIST_BITE = 680,
+-        DIST_ATTACK = 1536,
+-
+-        DAMAGE_ATTACK = 100,
+-
+-        ANIM_DEATH_1 = 9,
+-        ANIM_DEATH_2 = 10
 +        HIT_MASK        = 0x00FF00,
 +        DIST_ATTACK     = 430,
 +        DIST_AGGRESSION = 2048,
 +        DAMAGE_ATTACK   = 200,
 +        START_HEALTH    = 22,
 +        ANIM_DEATH      = 7
-+    };
-+
-+    enum {
+     };
+ 
+     enum {
+-        STATE_NONE = 0,
+-        STATE_DEATH = 0,
 +        STATE_NONE,
-+        STATE_STOP,
-+        STATE_UNUSED,
+         STATE_STOP,
+-        STATE_WALK,
+-        STATE_RUN,
+-        STATE_ATTACK_1,
+         STATE_UNUSED,
+-        STATE_ROAR,
+-        STATE_ATTACK_2,
+-        STATE_BITE
 +        STATE_RUN,
 +        STATE_ATTACK,
 +        STATE_DEATH,
@@ -759,16 +881,19 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        STATE_RIGHT,
 +        STATE_JUMP,
 +        STATE_CLIMB
-+    };
-+
+     };
+ 
+-    Raptor(Room* room) : Enemy(room, 20, 341, 400, AGGRESSION_LVL_3) {}
 +    enum {
 +        ANIM_CLIMB      = 19
 +    };
-+
+ 
+-    virtual void hit(int32 damage, const vec3i& point, int32 soundId)
 +    Gorilla(Room* room) : Enemy(room, START_HEALTH, 341, 250, AGGRESSION_LVL_MAX) {}
 +
 +    virtual bool keepHeight()
-+    {
+     {
+-        Enemy::hit(damage, point, 0);
 +        return state == STATE_CLIMB;
 +    }
 +
@@ -805,30 +930,36 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
 +    {
 +        Enemy::hit(damage, point, soundId);
-+
-+        if (health <= 0) {
+ 
+         if (health <= 0) {
+-            animSet(level.models[type].animIndex + ANIM_DEATH_1 + RAND_LOGIC(2), true);
 +            animSet(level.models[type].animIndex + ANIM_DEATH + RAND_LOGIC(2), true);
-+        }
-+    }
-+
-+    virtual int32 updateState()
-+    {
-+        if (health <= 0)
-+            return goalState;
-+
+         }
+     }
+ 
+@@ -1415,143 +1731,1423 @@ struct Raptor : Enemy
+         if (health <= 0)
+             return goalState;
+ 
 +        if (nextState == state)
 +            nextState = STATE_NONE;
 +
 +        // angry once Lara is close or it has been shot (the full engine keeps a flag for this)
 +        bool angry = (tinfo.dist < DIST_AGGRESSION) || (health < START_HEALTH);
 +
-+        switch (state)
-+        {
+         switch (state)
+         {
+-            case STATE_STOP: {
 +            case STATE_STOP:
 +            {
-+                if (nextState)
-+                    return nextState;
-+                if (tinfo.canAttack && tinfo.dist < DIST_ATTACK)
+                 if (nextState)
+                     return nextState;
+-                if ((hitMask & HIT_MASK) || (tinfo.canAttack && tinfo.dist < DIST_BITE))
+-                    return STATE_BITE;
+                 if (tinfo.canAttack && tinfo.dist < DIST_ATTACK)
+-                    return STATE_ATTACK_1;
+-                if (mood == MOOD_SLEEP)
+-                    return STATE_WALK;
 +                    return STATE_ATTACK;
 +                if (!angry && tinfo.front) {
 +                    int32 r = rand_logic() & 511;
@@ -836,19 +967,40 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                    if (r < 240) return STATE_IDLE1;
 +                    if (r < 360) return STATE_IDLE2;
 +                }
-+                return STATE_RUN;
-+            }
-+
+                 return STATE_RUN;
+             }
+ 
+-            case STATE_WALK: {
+-                extraE->maxTurn = ENEMY_TURN_1;
+-                tinfo.tilt = tinfo.turn >> 1;
+-
+-                if (mood != MOOD_SLEEP)
 +            case STATE_RUN:
 +            {
 +                extraE->maxTurn = ENEMY_TURN_5;
 +                tinfo.tilt = tinfo.turn;
 +                if (!angry && tinfo.front)
-+                    return STATE_STOP;
+                     return STATE_STOP;
+-
+-                if (rand_logic() < 0x100) {
+-                    nextState = STATE_ROAR;
 +                if (tinfo.front && (hitMask & HIT_MASK)) {
 +                    nextState = STATE_ATTACK;
-+                    return STATE_STOP;
-+                }
+                     return STATE_STOP;
+                 }
+-                break;
+-            }
+-
+-            case STATE_RUN: {
+-                extraE->maxTurn = ENEMY_TURN_4;
+-                tinfo.tilt = tinfo.turn;
+-
+-                if (hitMask & HIT_MASK)
+-                    return STATE_STOP;
+-
+-                if (tinfo.canAttack && tinfo.dist < DIST_ATTACK)
+-                {
+-                    if (goalState != STATE_RUN)
 +                if (mood != MOOD_ESCAPE) {
 +                    int32 r = rand_logic();
 +                    if (r < 160)
@@ -858,35 +1010,63 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                    else if (r < 480)
 +                        nextState = STATE_IDLE2;
 +                    else
-+                        break;
-+                    return STATE_STOP;
-+                }
-+                break;
-+            }
-+
+                         break;
+-                    return (rand_logic() < 0x2000) ? STATE_STOP : STATE_ATTACK_2;
+-                }
+-
+-                if (tinfo.front && (mood != MOOD_ESCAPE) && (rand_logic() < 0x100))
+-                {
+-                    nextState = STATE_ROAR;
+                     return STATE_STOP;
+                 }
+-
+-                if (mood == MOOD_SLEEP)
+-                    return STATE_STOP;
+                 break;
+             }
+ 
+-            case STATE_ATTACK_1:
+-            case STATE_ATTACK_2:
+-            case STATE_BITE:
 +            case STATE_ATTACK:
-+            {
+             {
+-                tinfo.tilt = tinfo.turn;
+-                if (!nextState && tinfo.front && (hitMask & HIT_MASK)) {
+-                    bite(DAMAGE_ATTACK, _vec3i(0, 66, 318), 22);
+-                    nextState = (state == STATE_ATTACK_2) ? STATE_RUN : STATE_STOP;
 +                if (!nextState && (hitMask & HIT_MASK)) {
 +                    bite(DAMAGE_ATTACK, _vec3i(0, -19, 75), 15);
 +                    nextState = STATE_STOP;
-+                }
-+                break;
-+            }
+                 }
+                 break;
+             }
 +
 +            case STATE_LEFT:
 +            case STATE_RIGHT:
 +                return STATE_STOP;
-+        }
-+
-+        return goalState;
+         }
+ 
+         return goalState;
+     }
+-};
+-
+ 
+-struct Mutant : Enemy
+-{
+-    Mutant(Room* room) : Enemy(room, 50, 341, 150, AGGRESSION_LVL_MAX) {}
++    virtual void initExtra()
++    {
++        extraE->nav.stepHeight = 512;
++        extraE->nav.dropHeight = -1024;
 +    }
+ };
  
-     virtual void initExtra()
-     {
-@@ -1248,11 +1806,172 @@
  
- struct Rat : Enemy
+-struct Centaur : Enemy
++struct Rat : Enemy
  {
+-    Centaur(Room* room) : Enemy(room, 120, 341, 400, AGGRESSION_LVL_MAX) {}
+-};
 +    // ENEMIES-1: rat behaviour (ported from the full engine)
 +    enum {
 +        HIT_MASK         = 0x0300018F,
@@ -897,7 +1077,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        ANIM_DEATH_LAND  = 8,
 +        ANIM_DEATH_WATER = 2
 +    };
-+
+ 
 +    enum {  // land
 +        STATE_NONE,
 +        STATE_STOP,
@@ -907,15 +1087,23 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        STATE_DEATH,
 +        STATE_WAIT
 +    };
-+
+ 
+-struct Mummy : Enemy
+-{
+-    Mummy(Room* room) : Enemy(room, 18, 10, 0, AGGRESSION_LVL_MAX) {}
+-};
 +    enum {  // water
 +        STATE_WATER_SWIM = 1,
 +        STATE_WATER_BITE,
 +        STATE_WATER_DEATH
 +    };
-+
-     Rat(Room* room) : Enemy(room, 5, 204, 200, AGGRESSION_LVL_2) {}
  
++    Rat(Room* room) : Enemy(room, 5, 204, 200, AGGRESSION_LVL_2) {}
+ 
+-struct Larson : Enemy
+-{
+-    Larson(Room* room) : Enemy(room, 50, 102, 0, AGGRESSION_LVL_MAX) {}
+-};
 +    // RAT-1: as in TR1, a rat that reaches water becomes a water rat (vole) swimming on the
 +    // surface, and a water rat that reaches land becomes a rat again.  Before, the water rat
 +    // walked on the bottom of the pool and a rat never went into the water.
@@ -931,7 +1119,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +            extraE->nav.vSpeed = 0;
 +        }
 +    }
-+
+ 
 +    void becomes(ItemType t, int32 y)
 +    {
 +        if (level.models[t].count <= 0)
@@ -944,14 +1132,21 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        }
 +        updateRoom();
 +    }
-+
+ 
+-struct Pierre : Enemy
+-{
+-    Pierre(Room* room) : Enemy(room, 70, 102, 0, AGGRESSION_LVL_MAX) {}
+-};
 +    virtual void update()
 +    {
 +        Enemy::update();
-+
+ 
 +        if (health <= 0 || (flags & ITEM_FLAG_STATUS) == ITEM_FLAG_STATUS_INVISIBLE)
 +            return;
-+
+ 
+-struct Skater : Enemy
+-{
+-    Skater(Room* room) : Enemy(room, 125, 204, 0, AGGRESSION_LVL_MAX) {}
 +        int32 surface = getWaterLevel();
 +        if (type == ITEM_RAT_LAND)
 +        {
@@ -966,17 +1161,19 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                pos.y = surface;                // on the surface
 +        }
 +    }
-+
+ 
      virtual void hit(int32 damage, const vec3i &point, int32 soundId)
      {
-         Enemy::hit(damage, point, SND_HIT_RAT);
+-        Enemy::hit(damage, point, SND_HIT_SKATER);
++        Enemy::hit(damage, point, SND_HIT_RAT);
 +
 +        if (health <= 0) {
 +            int32 anim = (type == ITEM_RAT_WATER) ? ANIM_DEATH_WATER : ANIM_DEATH_LAND;
 +            animSet(level.models[type].animIndex + anim, true);
 +        }
-+    }
-+
+     }
+-};
+ 
 +    virtual int32 updateState()
 +    {
 +        if (health <= 0)
@@ -984,7 +1181,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +
 +        if (nextState == state)
 +            nextState = STATE_NONE;
-+
+ 
+-struct Cowboy : Enemy
+-{
+-    Cowboy(Room* room) : Enemy(room, 150, 102, 0, AGGRESSION_LVL_MAX) {}
+-};
 +        if (type == ITEM_RAT_WATER)
 +        {
 +            switch (state)
@@ -1007,7 +1208,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +            }
 +            return goalState;
 +        }
-+
+ 
 +        switch (state)
 +        {
 +            case STATE_STOP:
@@ -1018,7 +1219,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                    return STATE_BITE;
 +                return STATE_RUN;
 +            }
-+
+ 
+-struct MrT : Enemy
+-{
+-    MrT(Room* room) : Enemy(room, 200, 102, 0, AGGRESSION_LVL_MAX) {}
+-};
 +            case STATE_RUN:
 +            {
 +                extraE->maxTurn = ANGLE(6);
@@ -1033,7 +1238,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                }
 +                break;
 +            }
-+
+ 
 +            case STATE_ATTACK:
 +            case STATE_BITE:
 +            {
@@ -1043,7 +1248,10 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +                }
 +                break;
 +            }
-+
+ 
+-struct Natla : Enemy
+-{
+-    Natla(Room* room) : Enemy(room, 400, 204, 0, AGGRESSION_LVL_MAX) {}
 +            case STATE_WAIT:
 +            {
 +                if (mood == MOOD_SLEEP || rand_logic() < WAIT_CHANCE)
@@ -1053,14 +1261,246 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        }
 +
 +        return goalState;
-     }
++    }
  };
  
-@@ -1488,70 +2207,947 @@
  
- struct Mutant : Enemy
+-struct Adam : Enemy
++struct Rex : Enemy
  {
--    Mutant(Room* room) : Enemy(room, 50, 341, 150, AGGRESSION_LVL_MAX) {}
+-    Adam(Room* room) : Enemy(room, 500, 341, 0, AGGRESSION_LVL_MAX) {}
++    enum {
++        HIT_MASK = 0x00003000,  // head
++        DIST_BITE = 1500,
++        DIST_WALK = 4096,
++        DIST_RUN = 5120,
++        DAMAGE_RUN = 10,
++        DAMAGE_WALK = 1,
++        DAMAGE_FATAL = 1000
++    };
+ 
+-    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
+-    {
+-        Enemy::hit(damage, point, SND_HIT_ADAM);
++    enum {
++        STATE_NONE,
++        STATE_STOP,
++        STATE_WALK,
++        STATE_RUN,
++        STATE_UNUSED,
++        STATE_DEATH,
++        STATE_ROAR,
++        STATE_BITE,
++        STATE_FATAL
++    };
++
++    Rex(Room* room) : Enemy(room, 100, 341, 2000, AGGRESSION_LVL_MAX) {}
++
++    virtual int32 updateState()
++    {
++        if (health <= 0) {
++            return (state == STATE_STOP) ? STATE_DEATH : STATE_STOP;
++        }
++
++        extraE->rotNeck = (extraE->rotHead >>= 1);
++
++        if (hitMask)
++        {
++            tinfo.target->hit((state == STATE_RUN) ? DAMAGE_RUN : DAMAGE_WALK, _vec3i(0, 0, 0), 0);
++        }
++
++        bool walk = (tinfo.canAttack && (tinfo.dist > DIST_BITE) && (tinfo.dist < DIST_WALK)) ||
++                    (tinfo.behind && !tinfo.front && (mood != MOOD_ESCAPE));
++
++        switch (state)
++        {
++            case STATE_STOP:
++            {
++                if (nextState)
++                    return nextState;
++                if (tinfo.canAttack && (tinfo.dist < DIST_BITE))
++                    return STATE_BITE;
++                if ((mood == MOOD_SLEEP) || walk)
++                    return STATE_WALK;
++                return STATE_RUN;
++            }
++
++            case STATE_WALK:
++            {
++                extraE->maxTurn = ENEMY_TURN_2;
++                if ((mood != MOOD_SLEEP) && !walk)
++                    return STATE_STOP;
++                if (tinfo.front && (rand_logic() < 0x200))
++                {
++                    nextState = STATE_ROAR;
++                    return STATE_STOP;
++                }
++                break;
++            }
++
++            case STATE_RUN:
++            {
++                extraE->maxTurn = ENEMY_TURN_4;
++                if (((tinfo.dist < DIST_RUN) && tinfo.canAttack) || walk)
++                    return STATE_STOP;
++                if ((mood != MOOD_ESCAPE) && tinfo.front && (rand_logic() < 0x200))
++                {
++                    nextState = STATE_ROAR;
++                    return STATE_STOP;
++                }
++                if (mood == MOOD_SLEEP)
++                    return STATE_STOP;
++                break;
++            }
++
++            case STATE_BITE:
++            {
++                nextState = STATE_WALK;
++                if (hitMask & HIT_MASK)
++                {
++                    angle.x = 0;
++                    angle.z = 0;
++
++                    tinfo.target->pos = pos;
++                    tinfo.target->angle = angle;
++                    tinfo.target->flags &= ~ITEM_FLAG_GRAVITY;
++                    tinfo.target->hit(DAMAGE_FATAL, _vec3i(0, 0, 0), 0);
++                    tinfo.target->meshSwap(ITEM_LARA_SPEC, 0xFFFFFFFF);
++                    tinfo.target->animSet(level.models[ITEM_LARA_SPEC].animIndex + 1, true);
++
++                    if (tinfo.target->room != room)
++                    {
++                        tinfo.target->room->remove(tinfo.target);
++                        room->add(tinfo.target);
++                    }
++
++                    return STATE_FATAL;
++                }
++                break;
++            }
++        }
++
++        return goalState;
++    }
++};
++
++
++struct Raptor : Enemy
++{
++    enum {
++        HIT_MASK = 0xFF7C00,  // hands and head
++
++        DIST_BITE = 680,
++        DIST_ATTACK = 1536,
++
++        DAMAGE_ATTACK = 100,
++
++        ANIM_DEATH_1 = 9,
++        ANIM_DEATH_2 = 10
++    };
++
++    enum {
++        STATE_NONE = 0,
++        STATE_DEATH = 0,
++        STATE_STOP,
++        STATE_WALK,
++        STATE_RUN,
++        STATE_ATTACK_1,
++        STATE_UNUSED,
++        STATE_ROAR,
++        STATE_ATTACK_2,
++        STATE_BITE
++    };
++
++    Raptor(Room* room) : Enemy(room, 20, 341, 400, AGGRESSION_LVL_3) {}
++
++    virtual void hit(int32 damage, const vec3i& point, int32 soundId)
++    {
++        Enemy::hit(damage, point, 0);
++
++        if (health <= 0) {
++            animSet(level.models[type].animIndex + ANIM_DEATH_1 + RAND_LOGIC(2), true);
++        }
++    }
++
++    virtual int32 updateState()
++    {
++        if (health <= 0)
++            return goalState;
++
++        switch (state)
++        {
++            case STATE_STOP: {
++                if (nextState)
++                    return nextState;
++                if ((hitMask & HIT_MASK) || (tinfo.canAttack && tinfo.dist < DIST_BITE))
++                    return STATE_BITE;
++                if (tinfo.canAttack && tinfo.dist < DIST_ATTACK)
++                    return STATE_ATTACK_1;
++                if (mood == MOOD_SLEEP)
++                    return STATE_WALK;
++                return STATE_RUN;
++            }
++
++            case STATE_WALK: {
++                extraE->maxTurn = ENEMY_TURN_1;
++                tinfo.tilt = tinfo.turn >> 1;
++
++                if (mood != MOOD_SLEEP)
++                    return STATE_STOP;
++
++                if (rand_logic() < 0x100) {
++                    nextState = STATE_ROAR;
++                    return STATE_STOP;
++                }
++                break;
++            }
++
++            case STATE_RUN: {
++                extraE->maxTurn = ENEMY_TURN_4;
++                tinfo.tilt = tinfo.turn;
++
++                if (hitMask & HIT_MASK)
++                    return STATE_STOP;
++
++                if (tinfo.canAttack && tinfo.dist < DIST_ATTACK)
++                {
++                    if (goalState != STATE_RUN)
++                        break;
++                    return (rand_logic() < 0x2000) ? STATE_STOP : STATE_ATTACK_2;
++                }
++
++                if (tinfo.front && (mood != MOOD_ESCAPE) && (rand_logic() < 0x100))
++                {
++                    nextState = STATE_ROAR;
++                    return STATE_STOP;
++                }
++
++                if (mood == MOOD_SLEEP)
++                    return STATE_STOP;
++                break;
++            }
++
++            case STATE_ATTACK_1:
++            case STATE_ATTACK_2:
++            case STATE_BITE:
++            {
++                tinfo.tilt = tinfo.turn;
++                if (!nextState && tinfo.front && (hitMask & HIT_MASK)) {
++                    bite(DAMAGE_ATTACK, _vec3i(0, 66, 318), 22);
++                    nextState = (state == STATE_ATTACK_2) ? STATE_RUN : STATE_STOP;
++                }
++                break;
++            }
++        }
++
++        return goalState;
++    }
++};
++
++
++struct Mutant : Enemy
++{
 +    // ENEMIES-2: winged / shooting / ground mutants (Egypt, Atlantis).  Ported from the full
 +    // engine; the projectiles are instant shots here, the winged one flies like the bat.
 +    enum {
@@ -1250,11 +1690,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +
 +        return goalState;
 +    }
- };
- 
- 
- struct Centaur : Enemy
- {
++};
++
++
++struct Centaur : Enemy
++{
 +    // ENEMIES-2: centaur (Atlantis) - ported from the full engine; its fire bolt is an instant shot
 +    enum {
 +        HIT_MASK    = 0x030199,
@@ -1274,7 +1714,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        STATE_IDLE
 +    };
 +
-     Centaur(Room* room) : Enemy(room, 120, 341, 400, AGGRESSION_LVL_MAX) {}
++    Centaur(Room* room) : Enemy(room, 120, 341, 400, AGGRESSION_LVL_MAX) {}
 +
 +    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
 +    {
@@ -1351,11 +1791,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +
 +        return goalState;
 +    }
- };
- 
- 
- struct Mummy : Enemy
- {
++};
++
++
++struct Mummy : Enemy
++{
 +    // ENEMIES-2: the mummy only falls when it is shot
 +    enum {
 +        STATE_NONE,
@@ -1363,7 +1803,7 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        STATE_FALL
 +    };
 +
-     Mummy(Room* room) : Enemy(room, 18, 10, 0, AGGRESSION_LVL_MAX) {}
++    Mummy(Room* room) : Enemy(room, 18, 10, 0, AGGRESSION_LVL_MAX) {}
 +
 +    virtual int32 updateState()
 +    {
@@ -1371,14 +1811,12 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +            return STATE_FALL;
 +        return goalState;
 +    }
- };
- 
- 
--struct Larson : Enemy
++};
++
++
 +// ENEMIES-2: the human enemies (Larson, Pierre, the skater, the cowboy, Mr. T, Natla share this)
 +struct Human : Enemy
- {
--    Larson(Room* room) : Enemy(room, 50, 102, 0, AGGRESSION_LVL_MAX) {}
++{
 +    enum {
 +        STATE_NONE,
 +        STATE_STOP,
@@ -1566,13 +2004,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +
 +        return goalState;
 +    }
- };
- 
- 
--struct Pierre : Enemy
++};
++
++
 +struct Larson : Human
- {
--    Pierre(Room* room) : Enemy(room, 70, 102, 0, AGGRESSION_LVL_MAX) {}
++{
 +    Larson(Room* room) : Human(room, 50, 102) {}
 +
 +    virtual int32 deathAnim() { return 15; }
@@ -1608,13 +2044,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +            nextState = STATE_NONE;
 +        return updateWalker(25, 2);
 +    }
- };
- 
- 
--struct Skater : Enemy
++};
++
++
 +struct Skater : Human
- {
--    Skater(Room* room) : Enemy(room, 125, 204, 0, AGGRESSION_LVL_MAX) {}
++{
 +    enum {
 +        SK_STOP,
 +        SK_STAND_FIRE,
@@ -1650,10 +2084,9 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +    }
 +
 +    virtual int32 deathAnim() { return 13; }
- 
-     virtual void hit(int32 damage, const vec3i &point, int32 soundId)
-     {
--        Enemy::hit(damage, point, SND_HIT_SKATER);
++
++    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
++    {
 +        Human::hit(damage, point, SND_HIT_SKATER);
 +    }
 +
@@ -1708,14 +2141,12 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        }
 +
 +        return goalState;
-     }
- };
- 
- 
--struct Cowboy : Enemy
++    }
++};
++
++
 +struct Cowboy : Human
- {
--    Cowboy(Room* room) : Enemy(room, 150, 102, 0, AGGRESSION_LVL_MAX) {}
++{
 +    Cowboy(Room* room) : Human(room, 150, 102) {}
 +
 +    virtual int32 deathAnim() { return 7; }
@@ -1728,13 +2159,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +            nextState = STATE_NONE;
 +        return updateGunner(70, 2, 3072);
 +    }
- };
- 
- 
--struct MrT : Enemy
++};
++
++
 +struct MrT : Human
- {
--    MrT(Room* room) : Enemy(room, 200, 102, 0, AGGRESSION_LVL_MAX) {}
++{
 +    MrT(Room* room) : Human(room, 200, 102) {}
 +
 +    virtual int32 deathAnim() { return 14; }
@@ -1747,13 +2176,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +            nextState = STATE_NONE;
 +        return updateGunner(150, 1, 4096);
 +    }
- };
- 
- 
--struct Natla : Enemy
++};
++
++
 +struct Natla : Human
- {
--    Natla(Room* room) : Enemy(room, 400, 204, 0, AGGRESSION_LVL_MAX) {}
++{
 +    // ENEMIES-2: Natla.  Stage 1 (health above 200): flies when she cannot shoot you, lands and
 +    // fires three bolts.  At 200 she faints; after a while she gets up for stage 2: she runs
 +    // and keeps shooting until she dies.
@@ -1883,11 +2310,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        }
 +        return goalState;
 +    }
- };
- 
- 
- struct Adam : Enemy
- {
++};
++
++
++struct Adam : Enemy
++{
 +    // ENEMIES-2: the giant mutant ("Torso", Great Pyramid).  Ported from the full engine.
 +    enum {
 +        HIT_MASK_HAND  = 0x3FF8000,
@@ -1915,11 +2342,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
 +        STATE_FATAL
 +    };
 +
-     Adam(Room* room) : Enemy(room, 500, 341, 0, AGGRESSION_LVL_MAX) {}
- 
-     virtual void hit(int32 damage, const vec3i &point, int32 soundId)
-     {
-         Enemy::hit(damage, point, SND_HIT_ADAM);
++    Adam(Room* room) : Enemy(room, 500, 341, 0, AGGRESSION_LVL_MAX) {}
++
++    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
++    {
++        Enemy::hit(damage, point, SND_HIT_ADAM);
 +        if (health <= 0)
 +            animSet(level.models[type].animIndex + ANIM_DEATH, true);
 +    }
@@ -2018,10 +2445,11 @@ diff -ruN a/src/fixed/enemy.h b/src/fixed/enemy.h
      }
  };
  
-diff -ruN a/src/fixed/fmt/pkd.h b/src/fixed/fmt/pkd.h
---- a/src/fixed/fmt/pkd.h	2026-12-27 09:30:23.403589832 -0800
-+++ b/src/fixed/fmt/pkd.h	2026-12-27 09:30:23.555624688 -0800
-@@ -41,6 +41,10 @@
+diff --git a/src/fixed/fmt/pkd.h b/src/fixed/fmt/pkd.h
+index 12627b1..d3b4e95 100755
+--- a/src/fixed/fmt/pkd.h
++++ b/src/fixed/fmt/pkd.h
+@@ -41,6 +41,10 @@ bool read_PKD(DataStream &f)
      gBrightness = -128;
      palSet(level.palette, gSettings.video_gamma << 4, gBrightness);
      memcpy(gLightmap, level.lightmap, sizeof(gLightmap));
@@ -2032,7 +2460,7 @@ diff -ruN a/src/fixed/fmt/pkd.h b/src/fixed/fmt/pkd.h
  #endif
  
  #ifdef ROM_READ
-@@ -52,9 +56,14 @@
+@@ -52,9 +56,14 @@ bool read_PKD(DataStream &f)
      memcpy(sprites, level.sprites, level.spritesCount * sizeof(Sprite));
      level.sprites = sprites;
  
@@ -2048,10 +2476,11 @@ diff -ruN a/src/fixed/fmt/pkd.h b/src/fixed/fmt/pkd.h
  
      // prepare fixed cameras
      memcpy(cameras, level.cameras, level.camerasCount * sizeof(FixedCamera));
-diff -ruN a/src/fixed/game.h b/src/fixed/game.h
---- a/src/fixed/game.h	2026-12-25 01:04:28.511520178 -0800
-+++ b/src/fixed/game.h	2026-12-27 16:58:26.535898990 -0800
-@@ -14,14 +14,25 @@
+diff --git a/src/fixed/game.h b/src/fixed/game.h
+index f7023f3..4ca6b72 100755
+--- a/src/fixed/game.h
++++ b/src/fixed/game.h
+@@ -14,14 +14,25 @@ EWRAM_DATA LevelID gNextLevel = LVL_MAX;
  
  void nextLevel(LevelID next)
  {
@@ -2077,7 +2506,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
  bool gameSave()
  {
      gSaveGame.version = SAVEGAME_VER;
-@@ -35,10 +46,22 @@
+@@ -35,10 +46,22 @@ bool gameSave()
  
      uint8* ptr = gSaveData;
      ItemObj* item = items;
@@ -2101,7 +2530,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
      gSaveGame.dataSize = ptr - gSaveData;
  
      return osSaveGame();
-@@ -52,19 +75,42 @@
+@@ -52,19 +75,42 @@ bool gameLoad()
              return false;
      }
  
@@ -2146,7 +2575,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
      {
          ptr = item->load(ptr);
  
-@@ -94,6 +140,7 @@
+@@ -94,6 +140,7 @@ void gameInit()
      gSettings.controls_swap = 0;
      gSettings.audio_sfx = 1;
      gSettings.audio_music = 1;
@@ -2154,7 +2583,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
      gSettings.video_gamma = 0;
      gSettings.video_fps = 1;
      gSettings.video_vsync = 0;
-@@ -139,7 +186,13 @@
+@@ -139,7 +186,13 @@ void gameLoadLevel(const void* data)
  
      gCurTrack = -1;
  
@@ -2168,7 +2597,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
  
      // prepare rooms
      for (int32 i = 0; i < level.roomsCount; i++)
-@@ -191,6 +244,10 @@
+@@ -191,6 +244,10 @@ void gameLoadLevel(const void* data)
              item->init(rooms + info->roomIndex);
          }
  
@@ -2179,7 +2608,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
          if (isCutsceneLevel())
          {
              gCinematicCamera.initCinematic();
-@@ -244,13 +301,18 @@
+@@ -244,13 +301,18 @@ void startLevel(LevelID id)
  
  void updateItems()
  {
@@ -2200,7 +2629,7 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
  
      if (isCutsceneLevel())
      {
-@@ -304,12 +366,44 @@
+@@ -304,12 +366,44 @@ void gameUpdate(int32 frames)
          updateLevel(frames);
      }
  
@@ -2246,10 +2675,11 @@ diff -ruN a/src/fixed/game.h b/src/fixed/game.h
          } else {
              startLevel(gLevelID);
          }
-diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
---- a/src/fixed/inventory.h	2026-12-25 01:04:28.511520178 -0800
-+++ b/src/fixed/inventory.h	2026-12-27 16:58:10.833690601 -0800
-@@ -204,7 +204,8 @@
+diff --git a/src/fixed/inventory.h b/src/fixed/inventory.h
+index 4689809..e5415e8 100755
+--- a/src/fixed/inventory.h
++++ b/src/fixed/inventory.h
+@@ -204,7 +204,8 @@ struct Inventory
          OPT_BAR,
          OPT_SWITCH,
          OPT_VALUE,
@@ -2259,7 +2689,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
      };
  
      #define OPTION(t,s,v)\
-@@ -218,6 +219,30 @@
+@@ -218,6 +219,30 @@ struct Inventory
      #define OPTION_BAR(s,v)      optionsHeight += 18; OPTION(OPT_BAR, s, v)
      #define OPTION_SWITCH(s,v)   optionsHeight += 18; OPTION(OPT_SWITCH, s, v)
      #define OPTION_TEXT(s)       optionsHeight += 18; OPTION(OPT_TEXT, s, 0)
@@ -2290,7 +2720,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
  
      struct Option
      {
-@@ -226,7 +251,7 @@
+@@ -226,7 +251,7 @@ struct Inventory
          int32 value;
      };
  
@@ -2299,7 +2729,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
  
      void init()
      {
-@@ -827,9 +852,17 @@
+@@ -827,9 +852,17 @@ struct Inventory
          }
      }
  
@@ -2317,7 +2747,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
          {
              if (lara->isKeyHit(IN_ACTION) || lara->isKeyHit(IN_JUMP))
              {
-@@ -870,15 +903,46 @@
+@@ -870,15 +903,46 @@ struct Inventory
  
              if (passportPage == PASSPORT_PAGE_LOAD_GAME)
              {
@@ -2364,7 +2794,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
                      optionsHeight = 4;
                      optionsCount = 0;
                      optionIndex = OPT_ID_OK;
-@@ -936,6 +1000,14 @@
+@@ -936,6 +1000,14 @@ struct Inventory
                  osSaveSettings();
              }
          }
@@ -2379,7 +2809,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
      }
  
      void onSound()
-@@ -948,6 +1020,37 @@
+@@ -948,6 +1020,37 @@ struct Inventory
              osSaveSettings();
          }
  
@@ -2417,7 +2847,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
          if ((optionIndex == OPT_ID_MUSIC) && (gSettings.audio_music != opt.value))
          {
              gSettings.audio_music = opt.value;
-@@ -1234,6 +1337,9 @@
+@@ -1234,6 +1337,9 @@ struct Inventory
  
      void initOptions()
      {
@@ -2427,7 +2857,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
          optionsCount = 0;
          optionIndex = 0;
          optionsWidth = 216;
-@@ -1247,15 +1353,108 @@
+@@ -1247,15 +1353,108 @@ struct Inventory
              {
                  if (passportPage == PASSPORT_PAGE_LOAD_GAME)
                  {
@@ -2519,7 +2949,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
                          optionIndex = optionsCount - 1;
                      }
 +                #endif
-+                }
+                 }
 +            #ifdef CD32X
 +                else if (passportPage == PASSPORT_PAGE_SAVE_GAME && gLevelID != LVL_TR1_GYM)
 +                {
@@ -2531,12 +2961,12 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
 +                        OPTION_SLOT(CD32X_SLOT_BASE + i);
 +                    }
 +                    optionIndex = (sel >= 0) ? sel : 0;
-                 }
++                }
 +            #endif
                  break;
              }
              case SLOT_DETAIL:
-@@ -1263,12 +1462,31 @@
+@@ -1263,12 +1462,31 @@ struct Inventory
                  OPTION_BAR(STR_OPT_DETAIL_GAMMA, gSettings.video_gamma << 4);
                  OPTION_SWITCH(STR_OPT_DETAIL_FPS, gSettings.video_fps);
                  OPTION_SWITCH(STR_OPT_DETAIL_VSYNC, gSettings.video_vsync);
@@ -2568,7 +2998,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
                  break;
              }
              case SLOT_CONTROLS:
-@@ -1306,6 +1524,19 @@
+@@ -1306,6 +1524,19 @@ struct Inventory
  
          int32 w = optionsWidth;
          int32 h = optionsHeight;
@@ -2588,7 +3018,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
          int32 y = (FRAME_HEIGHT - h) / 2 - 12;
  
          renderFill((FRAME_WIDTH - w) / 2 + 1, y + 1, w - 2, h - 2, 25, 2);
-@@ -1315,7 +1546,7 @@
+@@ -1315,7 +1546,7 @@ struct Inventory
          h = 18;
          y += 2;
  
@@ -2597,7 +3027,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
          {
              const Option &opt = options[i];
  
-@@ -1353,6 +1584,11 @@
+@@ -1353,6 +1584,11 @@ struct Inventory
  
                  case OPT_VALUE:
                  {
@@ -2609,7 +3039,7 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
                      break;
                  }
  
-@@ -1361,6 +1597,25 @@
+@@ -1361,6 +1597,25 @@ struct Inventory
                      drawText(0, y + 16, STR[opt.str], TEXT_ALIGN_CENTER);
                      break;
                  }
@@ -2635,10 +3065,11 @@ diff -ruN a/src/fixed/inventory.h b/src/fixed/inventory.h
              }
  
              y += 18;
-diff -ruN a/src/fixed/item.h b/src/fixed/item.h
---- a/src/fixed/item.h	2026-12-27 09:30:23.403938664 -0800
-+++ b/src/fixed/item.h	2026-12-27 09:30:23.555685768 -0800
-@@ -29,7 +29,7 @@
+diff --git a/src/fixed/item.h b/src/fixed/item.h
+index 3a104dd..a023cca 100755
+--- a/src/fixed/item.h
++++ b/src/fixed/item.h
+@@ -29,7 +29,7 @@ int32 alignOffset(int32 a, int32 b)
  
  void* soundPlay(int16 id, const vec3i* pos)
  {
@@ -2647,7 +3078,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
      return NULL;
  #endif
  
-@@ -92,7 +92,7 @@
+@@ -92,7 +92,7 @@ void* soundPlay(int16 id, const vec3i* pos)
  
  void soundStop(int16 id)
  {
@@ -2656,7 +3087,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
      return;
  #endif
  
-@@ -411,7 +411,8 @@
+@@ -411,7 +411,8 @@ void ItemObj::animCmd(bool fx, const Anim* anim)
                          case 32 : break; // TODO TR3 footprint
                          default : LOG("unknown effect command %d (anim %d)\n", fx, animation.index); ASSERT(false);
                      */
@@ -2666,7 +3097,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
                      }
                  }
                  ptr += 2;
-@@ -588,6 +589,8 @@
+@@ -588,6 +589,8 @@ void ItemObj::activate()
      ItemObj::sFirstActive = this;
  }
  
@@ -2675,7 +3106,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
  void ItemObj::deactivate()
  {
      ItemObj* prev = NULL;
-@@ -599,6 +602,9 @@
+@@ -599,6 +602,9 @@ void ItemObj::deactivate()
  
          if (curr == this)
          {
@@ -2685,7 +3116,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
              flags &= ~ITEM_FLAG_ACTIVE;
              nextActive = NULL;
  
-@@ -1497,23 +1503,23 @@
+@@ -1497,23 +1503,23 @@ ItemObj* ItemObj::init(Room* room)
          INIT_ITEM( ADAM                  , Adam );
          INIT_ITEM( TRAP_FLOOR            , TrapFloor );
          INIT_ITEM( TRAP_SWING_BLADE      , TrapSwingBlade );
@@ -2720,7 +3151,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
          // INIT_ITEM( TRAP_FLOOR_LOD        , ??? );
          INIT_ITEM( SWITCH                , Switch );
          INIT_ITEM( SWITCH_WATER          , SwitchWater );
-@@ -1588,7 +1594,7 @@
+@@ -1588,7 +1594,7 @@ ItemObj* ItemObj::init(Room* room)
          // INIT_ITEM( PUZZLE_DONE_4         , ??? );
          INIT_ITEM( LEADBAR               , Pickup );
          // INIT_ITEM( INV_LEADBAR           , ??? );
@@ -2729,7 +3160,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
          INIT_ITEM( KEY_ITEM_1            , Pickup );
          INIT_ITEM( KEY_ITEM_2            , Pickup );
          INIT_ITEM( KEY_ITEM_3            , Pickup );
-@@ -1603,15 +1609,15 @@
+@@ -1603,15 +1609,15 @@ ItemObj* ItemObj::init(Room* room)
          INIT_ITEM( KEYHOLE_4             , KeyHole );
          // INIT_ITEM( UNUSED_4              , ??? );
          // INIT_ITEM( UNUSED_5              , ??? );
@@ -2749,7 +3180,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
          // INIT_ITEM( UNUSED_8              , ??? );
          INIT_ITEM( SPLASH                , SpriteEffect );
          // INIT_ITEM( UNUSED_9              , ??? );
-@@ -1621,9 +1627,9 @@
+@@ -1621,9 +1627,9 @@ ItemObj* ItemObj::init(Room* room)
          INIT_ITEM( BLOOD                 , SpriteEffect );
          // INIT_ITEM( UNUSED_12             , ??? );
          INIT_ITEM( SMOKE                 , SpriteEffect );
@@ -2762,7 +3193,7 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
          INIT_ITEM( RICOCHET              , SpriteEffect );
          INIT_ITEM( SPARKLES              , SpriteEffect );
          // INIT_ITEM( MUZZLE_FLASH          , ??? );
-@@ -1631,19 +1637,19 @@
+@@ -1631,19 +1637,19 @@ ItemObj* ItemObj::init(Room* room)
          // INIT_ITEM( UNUSED_14             , ??? );
          INIT_ITEM( VIEW_TARGET           , ViewTarget );
          INIT_ITEM( WATERFALL             , Waterfall );
@@ -2793,10 +3224,11 @@ diff -ruN a/src/fixed/item.h b/src/fixed/item.h
          // INIT_ITEM( UNUSED_17             , ??? );
          // INIT_ITEM( UNUSED_18             , ??? );
          // INIT_ITEM( UNUSED_19             , ??? );
-diff -ruN a/src/fixed/lang/en.h b/src/fixed/lang/en.h
---- a/src/fixed/lang/en.h	2026-12-27 09:30:23.404062437 -0800
-+++ b/src/fixed/lang/en.h	2026-12-27 09:30:23.555726845 -0800
-@@ -389,6 +389,29 @@
+diff --git a/src/fixed/lang/en.h b/src/fixed/lang/en.h
+index e9eeb6d..b7d0cd0 100755
+--- a/src/fixed/lang/en.h
++++ b/src/fixed/lang/en.h
+@@ -389,6 +389,29 @@ const char* const STR_EN[STR_MAX] = { ""
      , "Lost City Of Tinnos"
      , "Meteorite Cavern"
      , "All Hallows"
@@ -2827,10 +3259,11 @@ diff -ruN a/src/fixed/lang/en.h b/src/fixed/lang/en.h
  
  #endif
 \ No newline at end of file
-diff -ruN a/src/fixed/lara.h b/src/fixed/lara.h
---- a/src/fixed/lara.h	2026-12-27 09:30:23.404356052 -0800
-+++ b/src/fixed/lara.h	2026-12-27 09:30:23.555746364 -0800
-@@ -2807,11 +2807,15 @@
+diff --git a/src/fixed/lara.h b/src/fixed/lara.h
+index 846ca62..0d185f2 100755
+--- a/src/fixed/lara.h
++++ b/src/fixed/lara.h
+@@ -2807,11 +2807,15 @@ struct Lara : ItemObj
          if (keys & IK_UP)      input |= IN_UP;
          if (keys & IK_DOWN)    input |= IN_DOWN;
          if (keys & IK_SELECT)  input |= IN_SELECT;
@@ -2846,7 +3279,7 @@ diff -ruN a/src/fixed/lara.h b/src/fixed/lara.h
          if (keys & IK_START)   input |= IN_START;
  
          if (isKeyHit(IN_START) && (inventory.state == INV_STATE_NONE))
-@@ -2822,6 +2826,7 @@
+@@ -2822,6 +2826,7 @@ struct Lara : ItemObj
                  extraL->camera.mode = CAMERA_MODE_FOLLOW;
              }
          }
@@ -2854,10 +3287,11 @@ diff -ruN a/src/fixed/lara.h b/src/fixed/lara.h
      }
  
      void updateLook()
-diff -ruN a/src/fixed/level.h b/src/fixed/level.h
---- a/src/fixed/level.h	2026-12-27 09:30:23.404437791 -0800
-+++ b/src/fixed/level.h	2026-12-27 09:30:23.555860326 -0800
-@@ -20,7 +20,9 @@
+diff --git a/src/fixed/level.h b/src/fixed/level.h
+index 19af0e5..d94d6a9 100755
+--- a/src/fixed/level.h
++++ b/src/fixed/level.h
+@@ -20,7 +20,9 @@ EWRAM_DATA ItemObj items[MAX_ITEMS];
  EWRAM_DATA Texture textures[MAX_TEXTURES]; // animated textures require memory swap
  EWRAM_DATA Sprite sprites[MAX_SPRITES];
  EWRAM_DATA FixedCamera cameras[MAX_CAMERAS];
@@ -2868,10 +3302,11 @@ diff -ruN a/src/fixed/level.h b/src/fixed/level.h
  #endif
  
  EWRAM_DATA Room rooms[MAX_ROOMS];
-diff -ruN a/src/fixed/nav.h b/src/fixed/nav.h
---- a/src/fixed/nav.h	2026-12-27 09:30:23.404539714 -0800
-+++ b/src/fixed/nav.h	2026-12-27 09:30:23.555871693 -0800
-@@ -39,6 +39,17 @@
+diff --git a/src/fixed/nav.h b/src/fixed/nav.h
+index 25a840c..9200a83 100755
+--- a/src/fixed/nav.h
++++ b/src/fixed/nav.h
+@@ -39,6 +39,17 @@ void Nav::init(uint32 boxIndex)
      uint16 altZone = altZones[boxIndex];
  
      cellsCount = 0;
@@ -2889,7 +3324,7 @@ diff -ruN a/src/fixed/nav.h b/src/fixed/nav.h
      Nav::Cell* cell = cells;
  
      for (int32 i = 0; i < level.boxesCount; i++)
-@@ -49,10 +60,33 @@
+@@ -49,10 +60,33 @@ void Nav::init(uint32 boxIndex)
              cellsCount++;
          }
      }
@@ -2923,10 +3358,11 @@ diff -ruN a/src/fixed/nav.h b/src/fixed/nav.h
  vec3i Nav::getWaypoint(uint32 boxIndex, const vec3i &from)
  {
      if (nextBox != NO_BOX && nextBox != endBox)
-diff -ruN a/src/fixed/object.h b/src/fixed/object.h
---- a/src/fixed/object.h	2026-12-27 09:30:23.404601468 -0800
-+++ b/src/fixed/object.h	2026-12-27 09:30:23.555884000 -0800
-@@ -274,12 +274,17 @@
+diff --git a/src/fixed/object.h b/src/fixed/object.h
+index 0945879..4b5cce0 100755
+--- a/src/fixed/object.h
++++ b/src/fixed/object.h
+@@ -274,12 +274,17 @@ struct Door : Object
  
          setDoorState(close, false, room, nextPos.x, nextPos.z); // use the sector behind the door
  
@@ -2946,7 +3382,7 @@ diff -ruN a/src/fixed/object.h b/src/fixed/object.h
  
          Sector* sector = (Sector*)room->getSector(x, z); // now we can modify room sectors
  
-@@ -304,6 +309,10 @@
+@@ -304,6 +309,10 @@ struct Door : Object
  
          if (!behind && nextRoom) {
              setDoorState(close, true, nextRoom, pos.x, pos.z); // use sector from item pos
@@ -2957,7 +3393,7 @@ diff -ruN a/src/fixed/object.h b/src/fixed/object.h
          }
      }
  };
-@@ -936,7 +945,7 @@
+@@ -936,7 +945,7 @@ struct Block : Object
  
      void updateFloor(int32 offset)
      {
@@ -2966,17 +3402,18 @@ diff -ruN a/src/fixed/object.h b/src/fixed/object.h
          
          Sector* sector = (Sector*)room->getSector(pos.x, pos.z);
  
-@@ -1125,4 +1134,6 @@
+@@ -1125,4 +1134,6 @@ struct Block : Object
      }
  };
  
 +#include "traps.h"           // OBJECTS-1: the missing TR1 objects
 +
  #endif
-diff -ruN a/src/fixed/room.h b/src/fixed/room.h
---- a/src/fixed/room.h	2026-12-27 09:30:23.404913544 -0800
-+++ b/src/fixed/room.h	2026-12-27 09:30:23.556504345 -0800
-@@ -579,11 +579,15 @@
+diff --git a/src/fixed/room.h b/src/fixed/room.h
+index 5b0a79a..7f71eca 100755
+--- a/src/fixed/room.h
++++ b/src/fixed/room.h
+@@ -579,11 +579,15 @@ Room** Room::getAdjRooms()
      return roomsList;
  }
  
@@ -2993,7 +3430,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
          // convert room->sectors to mutable (non-ROM) data
          sectors = dynSectors + dynSectorsCount;
          memcpy((Sector*)sectors, data.sectors, info->xSectors * info->zSectors * sizeof(Sector));
-@@ -593,6 +597,7 @@
+@@ -593,6 +597,7 @@ void Room::modify()
          ASSERT(dynSectorsCount <= MAX_DYN_SECTORS);
      }
  //#endif
@@ -3001,7 +3438,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
  }
  
  void Room::add(ItemObj* item)
-@@ -887,7 +892,21 @@
+@@ -887,7 +892,21 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
  
      if (FD_FLOOR_TYPE(*fd) == FLOOR_TYPE_LAVA)
      {
@@ -3024,7 +3461,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
  
          if (FD_END(*fd))
              return;
-@@ -967,6 +986,8 @@
+@@ -967,6 +986,8 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
          }
      }
  
@@ -3033,7 +3470,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
      while (1)
      {
          uint16 triggerCmd = *fd++;
-@@ -1008,6 +1029,8 @@
+@@ -1008,6 +1029,8 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
  
                  if (!(item->flags & ITEM_FLAG_STATUS) && (item->flags & ITEM_FLAG_ACTIVE)) {
                      item->flags |= ITEM_FLAG_STATUS_ACTIVE;
@@ -3042,7 +3479,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
                  }
  
                  break;
-@@ -1053,17 +1076,52 @@
+@@ -1053,17 +1076,52 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
                  // TODO flow
                  break;
  
@@ -3099,7 +3536,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
  
              case TRIGGER_ACTION_CAMERA_TARGET:
              {
-@@ -1072,7 +1130,7 @@
+@@ -1072,7 +1130,7 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
              }
  
              case TRIGGER_ACTION_END:
@@ -3108,7 +3545,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
                  break;
  
              case TRIGGER_ACTION_SOUNDTRACK:
-@@ -1105,8 +1163,8 @@
+@@ -1105,8 +1163,8 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
                  break;
              }
  
@@ -3119,7 +3556,7 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
                  break;
  
              case TRIGGER_ACTION_SECRET:
-@@ -1133,6 +1191,10 @@
+@@ -1133,6 +1191,10 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
              break;
      };
  
@@ -3130,9 +3567,11 @@ diff -ruN a/src/fixed/room.h b/src/fixed/room.h
      if (cameraItem && (camera->mode == CAMERA_MODE_FIXED || camera->mode == CAMERA_MODE_OBJECT))
      {
          camera->lookAtItem = cameraItem;
-diff -ruN a/src/fixed/traps.h b/src/fixed/traps.h
---- a/src/fixed/traps.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/fixed/traps.h	2026-12-27 09:30:23.556534513 -0800
+diff --git a/src/fixed/traps.h b/src/fixed/traps.h
+new file mode 100755
+index 0000000..58f9dae
+--- /dev/null
++++ b/src/fixed/traps.h
 @@ -0,0 +1,1605 @@
 +#ifndef H_TRAPS
 +#define H_TRAPS
@@ -4739,10 +5178,11 @@ diff -ruN a/src/fixed/traps.h b/src/fixed/traps.h
 +};
 +
 +#endif
-diff -ruN a/src/platform/32x/32x.h b/src/platform/32x/32x.h
---- a/src/platform/32x/32x.h	2026-12-27 09:30:23.408731530 -0800
-+++ b/src/platform/32x/32x.h	2026-12-27 09:30:23.557360535 -0800
-@@ -155,6 +155,65 @@
+diff --git a/src/platform/32x/32x.h b/src/platform/32x/32x.h
+index c06d4b3..2aa108a 100755
+--- a/src/platform/32x/32x.h
++++ b/src/platform/32x/32x.h
+@@ -155,6 +155,65 @@ extern "C"
      CacheControl(0);\
      CacheControl(SH2_CCTL_CP | SH2_CCTL_CE);
  
@@ -4808,10 +5248,11 @@ diff -ruN a/src/platform/32x/32x.h b/src/platform/32x/32x.h
 +#define SH2_DIVU_DVDNT      (*(volatile long *)0xFFFFFF04)
  
  #endif
-diff -ruN a/src/platform/32x/Makefile b/src/platform/32x/Makefile
---- a/src/platform/32x/Makefile	2026-12-27 09:30:23.408974776 -0800
-+++ b/src/platform/32x/Makefile	2026-12-27 09:30:23.556709870 -0800
-@@ -28,8 +28,65 @@
+diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
+index bbc4d90..b57fe30 100755
+--- a/src/platform/32x/Makefile
++++ b/src/platform/32x/Makefile
+@@ -28,8 +28,65 @@ LIBPATH = -L$(ROOTDIR)/sh-elf/lib -L$(ROOTDIR)/sh-elf/lib/gcc/sh-elf/$(CC_VER) -
  INCPATH = -I. -I../../fixed -I$(ROOTDIR)/sh-elf/include -I$(ROOTDIR)/sh-elf/sh-elf/include
  
  SHCCFLAGS = -D__32X__ -m2 -mb -O2 -Wall -Wno-class-memaccess -g -c -fno-rtti -fno-exceptions -fomit-frame-pointer -fshort-enums -frandom-seed=0
@@ -4878,7 +5319,7 @@ diff -ruN a/src/platform/32x/Makefile b/src/platform/32x/Makefile
  
  MDLDFLAGS = -T $(LDSCRIPTSDIR)/md.ld --oformat binary
  MDASFLAGS = -m68000 --register-prefix-optional
-@@ -69,13 +126,13 @@
+@@ -69,13 +126,13 @@ $(TARGET).elf: $(OBJS)
  	$(SHCC) $(SHLDFLAGS) $(OBJS) $(LIBS) -o $(TARGET).elf
  
  m68k.bin:
@@ -4894,10 +5335,11 @@ diff -ruN a/src/platform/32x/Makefile b/src/platform/32x/Makefile
  	$(SHAS) $(SHASFLAGS) $(INCPATH) -o $@ $(BUILD)/$(notdir $<)
  
  $(BUILD)/%.o: %.c
-diff -ruN a/src/platform/32x/asm/block_render.s b/src/platform/32x/asm/block_render.s
---- a/src/platform/32x/asm/block_render.s	2026-12-27 09:30:23.409237989 -0800
-+++ b/src/platform/32x/asm/block_render.s	2026-12-27 09:30:23.557427134 -0800
-@@ -26,10 +26,20 @@
+diff --git a/src/platform/32x/asm/block_render.s b/src/platform/32x/asm/block_render.s
+index e8d5c09..ff004d6 100755
+--- a/src/platform/32x/asm/block_render.s
++++ b/src/platform/32x/asm/block_render.s
+@@ -26,10 +26,20 @@ var_frameWidth_fs:
  .align 2
  var_LMAP_ADDR:
          .long   _gLightmap_base
@@ -4918,9 +5360,10 @@ diff -ruN a/src/platform/32x/asm/block_render.s b/src/platform/32x/asm/block_ren
  var_frameWidth:
          .word   FRAME_WIDTH
  
-diff -ruN a/src/platform/32x/asm/data.s b/src/platform/32x/asm/data.s
---- a/src/platform/32x/asm/data.s	2026-12-27 09:30:23.409354455 -0800
-+++ b/src/platform/32x/asm/data.s	2026-12-27 09:30:23.557444293 -0800
+diff --git a/src/platform/32x/asm/data.s b/src/platform/32x/asm/data.s
+index dcd12ee..0306ed8 100755
+--- a/src/platform/32x/asm/data.s
++++ b/src/platform/32x/asm/data.s
 @@ -1,12 +1,7 @@
          .text
 -/*
@@ -4937,7 +5380,7 @@ diff -ruN a/src/platform/32x/asm/data.s b/src/platform/32x/asm/data.s
          .global _LEVEL1_PKD
          .align  4
  _LEVEL1_PKD:
-@@ -15,3 +10,21 @@
+@@ -15,3 +10,21 @@ LEVEL1:
          .incbin "data/LEVEL1.PKD"
  
          .align  4
@@ -4959,10 +5402,11 @@ diff -ruN a/src/platform/32x/asm/data.s b/src/platform/32x/asm/data.s
 +        .incbin "data/SPLASH.BIN"
 +#endif
 +        .align  4
-diff -ruN a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeFT.i
---- a/src/platform/32x/asm/rasterizeFT.i	2026-12-27 09:30:23.410419750 -0800
-+++ b/src/platform/32x/asm/rasterizeFT.i	2026-12-27 09:30:23.557627150 -0800
-@@ -80,10 +80,19 @@
+diff --git a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeFT.i
+index 48d5e05..04121c0 100755
+--- a/src/platform/32x/asm/rasterizeFT.i
++++ b/src/platform/32x/asm/rasterizeFT.i
+@@ -80,10 +80,19 @@ _rasterizeFT_asm:
          mov.l   r14, @-sp
          add     #-SP_SIZE, sp
  
@@ -4982,7 +5426,7 @@ diff -ruN a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeF
  
          mov.l   var_divTable, divLUT
  
-@@ -243,7 +252,12 @@
+@@ -243,7 +252,12 @@ _rasterizeFT_asm:
  
          getUV   Lt, index
          mov.b   @(index, TILE), index
@@ -4995,7 +5439,7 @@ diff -ruN a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeF
          mov.b   index, @Lptr
          add     #1, Lptr
  
-@@ -257,7 +271,12 @@
+@@ -257,7 +271,12 @@ _rasterizeFT_asm:
  
          getUV   t, index
          mov.b   @(index, TILE), index
@@ -5008,7 +5452,7 @@ diff -ruN a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeF
          sub     dtdx, t
          mov.b   index, @-Rptr
  
-@@ -270,6 +289,40 @@
+@@ -270,6 +289,40 @@ _rasterizeFT_asm:
          nop
  
  .block_2px_ft:
@@ -5049,7 +5493,7 @@ diff -ruN a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeF
          getUV   t, index
  
          mov.b   @(index, TILE), index
-@@ -284,6 +337,7 @@
+@@ -284,6 +337,7 @@ _rasterizeFT_asm:
          bt/s    .block_2px_ft
          sub     dtdx, t         // [delay slot] t -= dtdx
          nop
@@ -5057,10 +5501,11 @@ diff -ruN a/src/platform/32x/asm/rasterizeFT.i b/src/platform/32x/asm/rasterizeF
  
  .scanline_end_ft:
          mov.l   @(SP_LDX, sp), sLdx
-diff -ruN a/src/platform/32x/asm/rasterizeGT.i b/src/platform/32x/asm/rasterizeGT.i
---- a/src/platform/32x/asm/rasterizeGT.i	2026-12-27 09:30:23.410525661 -0800
-+++ b/src/platform/32x/asm/rasterizeGT.i	2026-12-27 09:30:23.557638639 -0800
-@@ -325,8 +325,58 @@
+diff --git a/src/platform/32x/asm/rasterizeGT.i b/src/platform/32x/asm/rasterizeGT.i
+index f149a33..dc7c00c 100755
+--- a/src/platform/32x/asm/rasterizeGT.i
++++ b/src/platform/32x/asm/rasterizeGT.i
+@@ -325,8 +325,58 @@ _rasterizeGT_asm:
  .block_prepare_gt:
          shll    dtdx            // [delay slot] optional
          shll    dgdx
@@ -5119,7 +5564,7 @@ diff -ruN a/src/platform/32x/asm/rasterizeGT.i b/src/platform/32x/asm/rasterizeG
          getUV   t, index
  
          mov.b   @(index, TILE), index
-@@ -344,8 +394,12 @@
+@@ -344,8 +394,12 @@ _rasterizeGT_asm:
          cmp/gt  Lptr, Rptr
          bt/s    .block_2px_gt
          sub     dtdx, t         // [delay slot] t -= dtdx
@@ -5132,9 +5577,11 @@ diff -ruN a/src/platform/32x/asm/rasterizeGT.i b/src/platform/32x/asm/rasterizeG
          mov.l   @sp+, Rg
          mov.l   @sp+, Rt
  .scanline_end_fast_gt:
-diff -ruN a/src/platform/32x/bench.inc b/src/platform/32x/bench.inc
---- a/src/platform/32x/bench.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/bench.inc	2026-12-27 09:30:23.558206115 -0800
+diff --git a/src/platform/32x/bench.inc b/src/platform/32x/bench.inc
+new file mode 100755
+index 0000000..e1b19a1
+--- /dev/null
++++ b/src/platform/32x/bench.inc
 @@ -0,0 +1,41 @@
 +/* ---------------------------------------------------------------------------------------
 + * BENCH-1: a fixed, repeatable workload for measuring engine changes (make CD32X=1 BENCH=1,
@@ -5177,9 +5624,11 @@ diff -ruN a/src/platform/32x/bench.inc b/src/platform/32x/bench.inc
 +    while (*p == BENCH_PAINT) p++;
 +    MARS_SYS_COMM8 = (uint16)((uint32)(p - start) * 4 > 0xFFFF ? 0xFFFF : (p - start) * 4);
 +}
-diff -ruN a/src/platform/32x/carttest.inc b/src/platform/32x/carttest.inc
---- a/src/platform/32x/carttest.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/carttest.inc	2026-12-27 09:30:23.558402398 -0800
+diff --git a/src/platform/32x/carttest.inc b/src/platform/32x/carttest.inc
+new file mode 100755
+index 0000000..02c0d73
+--- /dev/null
++++ b/src/platform/32x/carttest.inc
 @@ -0,0 +1,357 @@
 +/* ---------------------------------------------------------------------------------------
 + * CART-1: cart test for the 8 MB / 16 MB SRAM cart (MicroNut99 16MB-PCB-CD32X).
@@ -5538,10 +5987,11 @@ diff -ruN a/src/platform/32x/carttest.inc b/src/platform/32x/carttest.inc
 +    if (gGamePalette)
 +        osSetPalette(gGamePalette);                /* the menu's colours back */
 +}
-diff -ruN a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
---- a/src/platform/32x/crt0.s	2026-12-27 09:30:23.410947587 -0800
-+++ b/src/platform/32x/crt0.s	2026-12-27 09:30:23.557262226 -0800
-@@ -605,12 +605,33 @@
+diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
+index 0a76840..4636dd0 100755
+--- a/src/platform/32x/crt0.s
++++ b/src/platform/32x/crt0.s
+@@ -605,12 +605,33 @@ pri_cmd_irq:
  
          ! handle CMD IRQ (remove nops if more than 8 cycles)
  
@@ -5575,7 +6025,7 @@ diff -ruN a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
  pci_sh2_frtctl:
          .long   0xfffffe10
  
-@@ -963,12 +984,44 @@
+@@ -963,12 +984,44 @@ sec_cmd_irq:
  
          ! handle CMD IRQ (remove nops if more than 8 cycles)
  
@@ -5620,10 +6070,12 @@ diff -ruN a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
  sci_sh2_frtctl:
          .long   0xfffffe10
  
-diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
---- a/src/platform/32x/fmv.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/fmv.inc	2026-12-27 14:31:39.505696036 -0800
-@@ -0,0 +1,775 @@
+diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
+new file mode 100755
+index 0000000..5274a96
+--- /dev/null
++++ b/src/platform/32x/fmv.inc
+@@ -0,0 +1,779 @@
 +/* ---------------------------------------------------------------------------------------
 + * FMV-1: the original game's movies (RoQ video + DPCM sound), played from the passport.
 + *   Included by main.cpp (CD32X build only).  The movies were converted from the PC game's
@@ -5665,7 +6117,11 @@ diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 + * --------------------------------------------------------------------------------------- */
 +#define FMV_RING_SLOTS      60
 +#define FMV_RING            ((int32)FMV_RING_SLOTS << 15)
++#ifdef CD32X_SDX
++#define FMV_PRELOAD         16                  /* X V2: the card reads 5 times faster than a movie needs: half a second */
++#else
 +#define FMV_PRELOAD         (FMV_RING_SLOTS - 2)
++#endif
 +
 +#define FMV_FILE_BASE       300                 /* subcpu/main.c: 300 + movie -> slot 16 */
 +#define FMV_MAX_LEN         0x1F0000            /* the level slot, up to the save area   */
@@ -6399,10 +6855,11 @@ diff -ruN a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
 +    sfxBankStart();
 +}
 +
-diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
---- a/src/platform/32x/main.cpp	2026-12-25 01:04:28.526635503 -0800
-+++ b/src/platform/32x/main.cpp	2026-12-27 14:29:50.171027761 -0800
-@@ -1,10 +1,343 @@
+diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
+index 42f1f7e..ebcb667 100755
+--- a/src/platform/32x/main.cpp
++++ b/src/platform/32x/main.cpp
+@@ -1,10 +1,347 @@
  const void* TRACKS_IMA;
  const void* TITLE_SCR;
  
@@ -6637,6 +7094,10 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
 +    (void)done; (void)total;                       /* SD-2: ... and no two page swaps a chunk for it */
 +    return;
 +#endif
++#ifdef CD32X_SDX
++    if ((done & 7) && done != total)               /* X V2: the bar every 8th chunk - its two page swaps took longer than */
++        return;                                    /* the chunk (the card gives 32 KB in about 45 ms) */
++#endif
 +    for (int32 i = 0; i < 2; i++)                  /* bar in both buffers, shown at once */
 +    {
 +        splashBar(done, total);
@@ -6746,7 +7207,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  volatile unsigned mars_frt_ovf_count = 0;
  
  extern "C" {
-@@ -24,8 +357,142 @@
+@@ -24,8 +361,142 @@ int32 gFrameIndex = 0;
  int32 g_timer;
  int32 fps;
  
@@ -6889,7 +7350,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      void *dst = (void*)&MARS_CRAM;
      memcpy(dst, palette, 256 * 2);
  }
-@@ -35,6 +502,374 @@
+@@ -35,6 +506,374 @@ int32 osGetSystemTimeMS()
      return int32((mars_pwdt_ovf_count << 8) | SH2_WDT_RTCNT);
  }
  
@@ -7264,7 +7725,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  bool osSaveSettings()
  {
      return false;
-@@ -59,17 +894,42 @@
+@@ -59,17 +898,42 @@ bool osLoadGame()
  {
      return false;
  }
@@ -7307,7 +7768,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      if (mask & SEGA_CTRL_UP)      keys |= IK_UP;
      if (mask & SEGA_CTRL_RIGHT)   keys |= IK_RIGHT;
      if (mask & SEGA_CTRL_DOWN)    keys |= IK_DOWN;
-@@ -89,16 +949,520 @@
+@@ -89,16 +953,520 @@ const void* osLoadScreen(LevelID id)
      return TITLE_SCR;
  }
  
@@ -7804,7 +8265,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
 +    splashEnd();                                   /* OL-3: screen cleared, game palette back */
 +
 +    return (const void*)CD_LEVEL_CART;
-+}
+ }
 +#else
 +const void* osLoadLevel(LevelID id)
 +{
@@ -7813,7 +8274,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
 +        case LVL_TR1_2: return (void*)LEVEL2_PKD;
 +        default:        return (void*)LEVEL1_PKD;
 +    }
- }
++}
 +#endif
  
  uint16 pageIndex = 0;
@@ -7829,7 +8290,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  }
  
  void pageFlip()
-@@ -107,10 +1471,126 @@
+@@ -107,10 +1475,126 @@ void pageFlip()
      MARS_VDP_FBCTL = pageIndex;
  }
  
@@ -7956,7 +8417,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  
  extern "C" void pri_vbi_handler()
  {
-@@ -136,20 +1616,77 @@
+@@ -136,20 +1620,77 @@ extern "C" void secondary()
  
      SH2_DMA_VCR1 = 66;  // set exception vector for DMA channel 1
      SH2_INT_IPRA = (SH2_INT_IPRA & 0xF0FF) | 0x0400;    // set DMA INT to priority 4
@@ -8010,11 +8471,11 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
 +            #else
                  flush_ot(1);
 +            #endif
-+                break;
+                 break;
 +#ifdef CD32X
 +            case MARS_CMD_CACHE:            /* OL-2b: a new level is in the cart */
 +                CacheClear();
-                 break;
++                break;
 +            case MARS_CMD_FMV_AUDIO:        /* FMV-1: a movie's sound, until the master stops it */
 +                fmvAudio();
 +                break;
@@ -8034,7 +8495,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
          }
  
          MARS_SYS_COMM4 = 0;
-@@ -160,8 +1697,15 @@
+@@ -160,8 +1701,15 @@ extern "C" void sec_dma1_handler()
  {
      SH2_DMA_CHCR1; // read TE
      SH2_DMA_CHCR1 = 0; // clear TE
@@ -8050,18 +8511,17 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  int main()
  {
      while ((MARS_SYS_INTMSK & MARS_SH2_ACCESS_VDP) == 0);
-@@ -194,23 +1738,86 @@
+@@ -194,23 +1742,86 @@ int main()
      SH2_WDT_WTCSR_TCNT = 0xA53E;
  
      MARS_SYS_COMM4 = 0;
--
 +#ifdef CD32X_SD
 +    *(volatile uint8 *)0x20004001 = 0x0A;       /* SD-1: the master's command interrupt on, beside its vblank's */
 +    /* ... and no command before the slave can be parked too: the 68000 waits for both before it sets RV */
 +    for (int32 n = 0; n < 4000000 && !*(volatile int32 *)((uint32)&gSdSlaveUp | 0x20000000); n++)
 +        cdPause();
 +#endif
-+
+ 
 +#ifdef CD32X
 +    /* on the console the Genesis layer (the loader's text) shows through the 32X picture */
 +    MARS_SYS_COMM2 = CD32X_TEXT;                   /* text on: status codes visible if a load fails */
@@ -8138,7 +8598,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
          }
  
          if (vsyncRate == 50)
-@@ -221,12 +1828,58 @@
+@@ -221,12 +1832,58 @@ int main()
          frame >>= 1;
  
          int32 delta = frame - lastFrame;
@@ -8197,7 +8657,7 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
          updateInput();
  
          gameUpdate(delta);
-@@ -236,6 +1889,8 @@
+@@ -236,6 +1893,8 @@ int main()
          gameRender();
  
          pageFlip();
@@ -8206,10 +8666,11 @@ diff -ruN a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  
          fpsCounter++;
      }
-diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
---- a/src/platform/32x/rasterizer.h	2026-12-27 09:30:23.551361124 -0800
-+++ b/src/platform/32x/rasterizer.h	2026-12-27 09:30:23.933872912 -0800
-@@ -582,7 +582,7 @@
+diff --git a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
+index 4a89334..2b3097a 100755
+--- a/src/platform/32x/rasterizer.h
++++ b/src/platform/32x/rasterizer.h
+@@ -582,7 +582,7 @@ extern "C" void rasterizeGT_c(uint16* pixel, const VertexLink* L, const VertexLi
      }
  }
  
@@ -8218,7 +8679,7 @@ diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
  {
      R++;
      const uint8* ft_lightmap = &gLightmap[L->v.g << 8] + 128;
-@@ -602,6 +602,24 @@
+@@ -602,6 +602,24 @@ extern "C" void rasterizeSprite_c(uint16* pixel, const VertexLink* L, const Vert
      int32 du = R->t.uv.v * iw >> 8;
      int32 dv = R->t.uv.u * ih >> 8;
  
@@ -8243,7 +8704,7 @@ diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
      if (L->v.y < 0)
      {
          pixel -= L->v.y * (FRAME_WIDTH >> 1);
-@@ -613,6 +631,7 @@
+@@ -613,6 +631,7 @@ extern "C" void rasterizeSprite_c(uint16* pixel, const VertexLink* L, const Vert
      {
          h -= R->v.y - FRAME_HEIGHT;
      }
@@ -8251,7 +8712,7 @@ diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
  
      uint8* ptr = (uint8*)pixel;
  
-@@ -685,7 +704,7 @@
+@@ -685,7 +704,7 @@ extern "C" void rasterizeSprite_c(uint16* pixel, const VertexLink* L, const Vert
      }
  }
  
@@ -8260,7 +8721,7 @@ diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
  {
      R++;
      int32 x = L->v.x;
-@@ -715,7 +734,7 @@
+@@ -715,7 +734,7 @@ extern "C" void rasterizeLineH_c(uint16* pixel, const VertexLink* L, const Verte
      }
  }
  
@@ -8269,7 +8730,7 @@ diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
  {
      R++;
      int32 x = L->v.x;
-@@ -731,7 +750,7 @@
+@@ -731,7 +750,7 @@ extern "C" void rasterizeLineV_c(uint16* pixel, const VertexLink* L, const Verte
      }
  }
  
@@ -8278,10 +8739,11 @@ diff -ruN a/src/platform/32x/rasterizer.h b/src/platform/32x/rasterizer.h
  {
      R++;
      int32 x = L->v.x;
-diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
---- a/src/platform/32x/render.cpp	2026-12-27 09:30:23.551521074 -0800
-+++ b/src/platform/32x/render.cpp	2026-12-27 09:30:23.933899844 -0800
-@@ -46,6 +46,70 @@
+diff --git a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
+index a0c5c88..8b7b1d6 100755
+--- a/src/platform/32x/render.cpp
++++ b/src/platform/32x/render.cpp
+@@ -46,6 +46,70 @@ enum FaceType {
  #define FACE_GOURAUD    (2 << FACE_TYPE_SHIFT)
  #define FACE_TEXTURE    0x3FFF
  
@@ -8352,7 +8814,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
  #include "rasterizer.h"
  
  extern Level level;
-@@ -115,6 +179,9 @@
+@@ -115,6 +179,9 @@ X_INLINE Face* faceAdd(int32 depth)
  
  extern "C" {
      X_NOINLINE void drawPoly(uint32 flags, VertexLink* v, const ColorIndex* tile);
@@ -8362,7 +8824,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
      X_INLINE void drawTriangle(uint32 flags, VertexLink* v, const ColorIndex* tile);
      X_INLINE void drawQuad(uint32 flags, VertexLink* v, const ColorIndex* tile);
  }
-@@ -595,6 +662,175 @@
+@@ -595,6 +662,175 @@ int32 sphereIsVisible_c(int32 sx, int32 sy, int32 sz, int32 r)
      return 1;
  }
  
@@ -8538,7 +9000,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
  void flush_ot(int32 bit)
  {
      VertexLink v[4 + 4];
-@@ -714,13 +950,42 @@
+@@ -714,13 +950,42 @@ void flush_ot(int32 bit)
              while (MARS_SYS_COMM2 > i);
          } else {
              MARS_SYS_COMM2 = i;
@@ -8581,7 +9043,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
  void flush_c()
  {
  #ifdef PROFILING
-@@ -750,10 +1015,53 @@
+@@ -750,10 +1015,53 @@ void flush_c()
      fast_memcpy((void*)0xC0000000, &block_render_start, size >> 2);
  #endif
      PROFILE(CNT_FLUSH);
@@ -8635,7 +9097,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
      MARS_SYS_COMM2 = OT_SIZE;
      MARS_SYS_COMM6 = OT_SIZE;
      MARS_SYS_COMM4 = MARS_CMD_FLUSH;
-@@ -761,14 +1069,118 @@
+@@ -761,14 +1069,118 @@ void flush_c()
      flush_ot(0);
  
      MARS_WAIT();
@@ -8754,7 +9216,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
  
  void renderInit()
  {
-@@ -788,6 +1200,43 @@
+@@ -788,6 +1200,43 @@ void renderLevelFree()
  {
  }
  
@@ -8798,7 +9260,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
  extern "C" X_INLINE void drawTriangle(uint32 flags, VertexLink* v, const ColorIndex* tile)
  {
      VertexLink* top = v;
-@@ -899,6 +1348,141 @@
+@@ -899,6 +1348,141 @@ extern "C" X_NOINLINE void drawPoly(uint32 flags, VertexLink* v, const ColorInde
      rasterize(flags, top, tile);
  }
  
@@ -8940,7 +9402,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
  void faceAddRoom(const Room* room)
  {
      if (room->info->quadsCount > 0) {
-@@ -938,6 +1522,14 @@
+@@ -938,6 +1522,14 @@ void renderRoom(Room* room)
          return;
      }
  
@@ -8955,7 +9417,7 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
      {
          PROFILE(CNT_TRANSFORM);
          if (ROOM_FLAG_WATER(room->info->flags)) {
-@@ -1285,3 +1877,37 @@
+@@ -1285,3 +1877,37 @@ void* copyBackground()
  //    return gBackgroundCopy;
      return NULL;
  }
@@ -8993,9 +9455,11 @@ diff -ruN a/src/platform/32x/render.cpp b/src/platform/32x/render.cpp
 +    }
 +}
 +#endif
-diff -ruN a/src/platform/32x/roq.h b/src/platform/32x/roq.h
---- a/src/platform/32x/roq.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/roq.h	2026-12-27 09:30:23.933931403 -0800
+diff --git a/src/platform/32x/roq.h b/src/platform/32x/roq.h
+new file mode 100755
+index 0000000..d74dfd6
+--- /dev/null
++++ b/src/platform/32x/roq.h
 @@ -0,0 +1,129 @@
 +/* RoQ video decoder - from Victor Luchits' Doom 32X: Resurrection (d32xr, MIT licence,
 +   Copyright (c) 2024 Victor Luchits), decoder by Dr. Tim Ferguson (2001).
@@ -9126,9 +9590,11 @@ diff -ruN a/src/platform/32x/roq.h b/src/platform/32x/roq.h
 +#endif
 +#endif // CD32X
 +#endif
-diff -ruN a/src/platform/32x/roq_read.c b/src/platform/32x/roq_read.c
---- a/src/platform/32x/roq_read.c	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/roq_read.c	2026-12-27 09:30:23.933959447 -0800
+diff --git a/src/platform/32x/roq_read.c b/src/platform/32x/roq_read.c
+new file mode 100755
+index 0000000..c142abe
+--- /dev/null
++++ b/src/platform/32x/roq_read.c
 @@ -0,0 +1,593 @@
 +/* ------------------------------------------------------------------------
 + * Id Software's RoQ video file format decoder
@@ -9723,9 +10189,11 @@ diff -ruN a/src/platform/32x/roq_read.c b/src/platform/32x/roq_read.c
 +}
 +
 +#endif // CD32X
-diff -ruN a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
---- a/src/platform/32x/sfx.inc	1969-12-31 16:00:00.000000000 -0800
-+++ b/src/platform/32x/sfx.inc	2026-12-27 09:30:23.934203363 -0800
+diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
+new file mode 100755
+index 0000000..6792fe8
+--- /dev/null
++++ b/src/platform/32x/sfx.inc
 @@ -0,0 +1,462 @@
 +/* ---------------------------------------------------------------------------------------
 + * SFX-2: every sound effect of the level through the 32X PWM (included by main.cpp after
@@ -10189,9 +10657,10 @@ diff -ruN a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 +    if (gSfxOn)
 +        sfxPush(SFX_OP_STOPALL << 30);
 +}
-diff -ruN a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
---- a/src/platform/32x/sound.cpp	2026-12-25 01:04:28.526635503 -0800
-+++ b/src/platform/32x/sound.cpp	2026-12-27 16:58:10.833366227 -0800
+diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
+index 2512df5..6e4dd9e 100755
+--- a/src/platform/32x/sound.cpp
++++ b/src/platform/32x/sound.cpp
 @@ -1,5 +1,432 @@
  #include "common.h"
  
@@ -10625,16 +11094,17 @@ diff -ruN a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
  void sndInit()
  {
      // TODO
-@@ -49,3 +476,5 @@
+@@ -49,3 +476,5 @@ void sndFill(uint8* buffer, int32 count)
  {
      // TODO
  }
 +
 +#endif
-diff -ruN a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
---- a/src/platform/32x/src-md/Makefile	2026-12-27 09:30:23.551784502 -0800
-+++ b/src/platform/32x/src-md/Makefile	2026-12-27 09:30:23.934090885 -0800
-@@ -27,6 +27,17 @@
+diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
+index b36fe66..73af0a0 100755
+--- a/src/platform/32x/src-md/Makefile
++++ b/src/platform/32x/src-md/Makefile
+@@ -27,6 +27,17 @@ RM = rm -f
  TARGET = m68k
  LIBS = $(LIBPATH) -lc -lgcc -lnosys
  OBJS = crt0.o main.o kos.o cd.o
@@ -10652,10 +11122,11 @@ diff -ruN a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
  
  all: $(TARGET).bin
  
-diff -ruN a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
---- a/src/platform/32x/src-md/crt0.s	2026-12-27 09:30:23.552006532 -0800
-+++ b/src/platform/32x/src-md/crt0.s	2026-12-27 09:30:23.934115956 -0800
-@@ -103,6 +103,10 @@
+diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
+index 491799c..ad8b2f3 100755
+--- a/src/platform/32x/src-md/crt0.s
++++ b/src/platform/32x/src-md/crt0.s
+@@ -103,6 +103,10 @@ init_hardware:
          move.w  #0x9100,(a0) /* reg 17 - window hpos */
          move.w  #0x92FF,(a0) /* reg 18 - window vpos */
  
@@ -10666,7 +11137,7 @@ diff -ruN a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
          move.w  #0,0xA15128         /* controller 1 */
          move.w  #0,0xA1512A         /* controller 2 */
  | look for mouse
-@@ -195,9 +199,21 @@
+@@ -195,9 +199,21 @@ read_long:
  
          .global do_main
  do_main:
@@ -10688,7 +11159,7 @@ diff -ruN a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
  
          move.w  0xA15100,d0
          or.w    #0x8000,d0
-@@ -213,6 +229,14 @@
+@@ -213,6 +229,14 @@ main_loop:
  
  | process request from Master SH2
  handle_req:
@@ -10703,7 +11174,7 @@ diff -ruN a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
          cmpi.w  #0x01FF,d0
          bls     read_sram
          cmpi.w  #0x02FF,d0
-@@ -371,6 +395,12 @@
+@@ -371,6 +395,12 @@ vert_blank:
          move.l  d1,-(sp)
          move.l  d2,-(sp)
  
@@ -10716,7 +11187,7 @@ diff -ruN a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
          /* read controllers */
          move.w  0xA15128,d0
          andi.w  #0xF000,d0
-@@ -604,4 +634,8 @@
+@@ -604,4 +634,8 @@ gen_lvl2:
  cd_ok:
          dc.w    0
  
@@ -10725,10 +11196,11 @@ diff -ruN a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
 +        dc.w    0
 +
          .align  4
-diff -ruN a/src/platform/32x/src-md/main.c b/src/platform/32x/src-md/main.c
---- a/src/platform/32x/src-md/main.c	2026-12-27 09:30:23.552131364 -0800
-+++ b/src/platform/32x/src-md/main.c	2026-12-27 09:30:23.934170024 -0800
-@@ -118,7 +118,11 @@
+diff --git a/src/platform/32x/src-md/main.c b/src/platform/32x/src-md/main.c
+index 563c8be..738027c 100755
+--- a/src/platform/32x/src-md/main.c
++++ b/src/platform/32x/src-md/main.c
+@@ -118,7 +118,11 @@ uint16_t InitCD(void)
  
  int main(void)
  {

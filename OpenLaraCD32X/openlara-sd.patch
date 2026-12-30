@@ -1,7 +1,88 @@
+diff --git a/src/fixed/common.h b/src/fixed/common.h
+index 5992438..9b467b3 100755
+--- a/src/fixed/common.h
++++ b/src/fixed/common.h
+@@ -1769,6 +1769,7 @@ struct Settings
+     uint8 video_gamma:5;
+     uint8 video_fps:1;
+     uint8 video_vsync:1;
++    uint8 audio_musq:2;     // CD32X SD V9: the SD card's music set - 0 high (MUS/), 1 medium (MUM/), 2 low (MUL/)
+ };
+ 
+ #define FD_SET_END(x,end)   ((x) |= ((end) << 15))
+diff --git a/src/fixed/draw.h b/src/fixed/draw.h
+index f65c490..5acb155 100755
+--- a/src/fixed/draw.h
++++ b/src/fixed/draw.h
+@@ -918,6 +918,19 @@ void drawFPS()
+     char buf[32];
+     int2str(fps, buf);
+     drawText(2, 16, buf, TEXT_ALIGN_LEFT);
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    {   /* SD-1 V4: under the frame rate, while the music streams from the SD card - what it costs (ms a second that
++           both SH2s stood still for its pieces) and the samples the core held this track (0 when all is well) */
++        extern int32 gSndMs, gSndHeld;
++        if (gSndMs >= 0)
++        {
++            int2str(gSndMs, buf);
++            drawText(2, 32, buf, TEXT_ALIGN_LEFT);
++            int2str(gSndHeld, buf);
++            drawText(2, 48, buf, TEXT_ALIGN_LEFT);
++        }
++    }
++#endif
+ }
+ 
+ #ifdef PROFILING
+diff --git a/src/fixed/game.h b/src/fixed/game.h
+index acc5fb6..4ca6b72 100755
+--- a/src/fixed/game.h
++++ b/src/fixed/game.h
+@@ -14,11 +14,14 @@ EWRAM_DATA LevelID gNextLevel = LVL_MAX;
+ 
+ void nextLevel(LevelID next)
+ {
++#ifndef CD32X   /* V7: the GBA demo stopped after City of Vilcabamba ("Thanks for playing the OpenLara alpha
++                   demo!", then the title); every level is on the card, so Lost Valley follows */
+     if ((next == LVL_TR1_3A) && (inventory.state == INV_STATE_NONE)) // alpha version
+     {
+         inventory.open(players[0], INV_PAGE_END);
+         return;
+     }
++#endif
+     gNextLevel = next;
+ }
+ 
+@@ -137,6 +140,7 @@ void gameInit()
+     gSettings.controls_swap = 0;
+     gSettings.audio_sfx = 1;
+     gSettings.audio_music = 1;
++    gSettings.audio_musq = 0;       // CD32X SD V9: the high set
+     gSettings.video_gamma = 0;
+     gSettings.video_fps = 1;
+     gSettings.video_vsync = 0;
+@@ -362,6 +366,16 @@ void gameUpdate(int32 frames)
+         updateLevel(frames);
+     }
+ 
++#ifdef CD32X_TESTEND    /* V7, test builds only: every level ends by itself after a few seconds */
++    {
++        static int32 testEnd = 0;
++        if ((gLevelID != LVL_TR1_TITLE) && (inventory.state == INV_STATE_NONE) && (gNextLevel == LVL_MAX))
++        {
++            testEnd += frames;
++            if (testEnd > CD32X_TESTEND) { testEnd = 0; nextLevelEnd(); }
++        }
++    }
++#endif
+     if ((gNextLevel != LVL_MAX) && (inventory.state == INV_STATE_NONE))
+     {
+     #ifdef CD32X
 diff --git a/src/fixed/inventory.h b/src/fixed/inventory.h
---- a/src/fixed/inventory.h	2026-12-27 17:05:45.903085269 -0800
-+++ b/src/fixed/inventory.h	2026-12-27 16:58:10.833690601 -0800
-@@ -1020,6 +1020,37 @@
+index d01502c..e5415e8 100755
+--- a/src/fixed/inventory.h
++++ b/src/fixed/inventory.h
+@@ -1020,6 +1020,37 @@ struct Inventory
              osSaveSettings();
          }
  
@@ -39,7 +120,7 @@ diff --git a/src/fixed/inventory.h b/src/fixed/inventory.h
          if ((optionIndex == OPT_ID_MUSIC) && (gSettings.audio_music != opt.value))
          {
              gSettings.audio_music = opt.value;
-@@ -1443,7 +1474,19 @@
+@@ -1443,7 +1474,19 @@ struct Inventory
              case SLOT_SOUND:
              {
                  OPTION_SWITCH(STR_OPT_SOUND_SFX, gSettings.audio_sfx);
@@ -59,7 +140,7 @@ diff --git a/src/fixed/inventory.h b/src/fixed/inventory.h
                  break;
              }
              case SLOT_CONTROLS:
-@@ -1541,6 +1584,11 @@
+@@ -1541,6 +1584,11 @@ struct Inventory
  
                  case OPT_VALUE:
                  {
@@ -71,87 +152,11 @@ diff --git a/src/fixed/inventory.h b/src/fixed/inventory.h
                      break;
                  }
  
-diff --git a/src/fixed/common.h b/src/fixed/common.h
---- a/src/fixed/common.h	2026-12-27 17:05:45.902710760 -0800
-+++ b/src/fixed/common.h	2026-12-27 16:58:10.832946871 -0800
-@@ -1769,6 +1769,7 @@
-     uint8 video_gamma:5;
-     uint8 video_fps:1;
-     uint8 video_vsync:1;
-+    uint8 audio_musq:2;     // CD32X SD V9: the SD card's music set - 0 high (MUS/), 1 medium (MUM/), 2 low (MUL/)
- };
- 
- #define FD_SET_END(x,end)   ((x) |= ((end) << 15))
-diff --git a/src/fixed/game.h b/src/fixed/game.h
---- a/src/fixed/game.h	2026-12-27 14:46:56.313931715 -0800
-+++ b/src/fixed/game.h	2026-12-27 16:58:26.535898990 -0800
-@@ -14,11 +14,14 @@
- 
- void nextLevel(LevelID next)
- {
-+#ifndef CD32X   /* V7: the GBA demo stopped after City of Vilcabamba ("Thanks for playing the OpenLara alpha
-+                   demo!", then the title); every level is on the card, so Lost Valley follows */
-     if ((next == LVL_TR1_3A) && (inventory.state == INV_STATE_NONE)) // alpha version
-     {
-         inventory.open(players[0], INV_PAGE_END);
-         return;
-     }
-+#endif
-     gNextLevel = next;
- }
- 
-@@ -137,6 +140,7 @@
-     gSettings.controls_swap = 0;
-     gSettings.audio_sfx = 1;
-     gSettings.audio_music = 1;
-+    gSettings.audio_musq = 0;       // CD32X SD V9: the high set
-     gSettings.video_gamma = 0;
-     gSettings.video_fps = 1;
-     gSettings.video_vsync = 0;
-@@ -362,6 +366,16 @@
-         updateLevel(frames);
-     }
- 
-+#ifdef CD32X_TESTEND    /* V7, test builds only: every level ends by itself after a few seconds */
-+    {
-+        static int32 testEnd = 0;
-+        if ((gLevelID != LVL_TR1_TITLE) && (inventory.state == INV_STATE_NONE) && (gNextLevel == LVL_MAX))
-+        {
-+            testEnd += frames;
-+            if (testEnd > CD32X_TESTEND) { testEnd = 0; nextLevelEnd(); }
-+        }
-+    }
-+#endif
-     if ((gNextLevel != LVL_MAX) && (inventory.state == INV_STATE_NONE))
-     {
-     #ifdef CD32X
-diff --git a/src/fixed/draw.h b/src/fixed/draw.h
---- a/src/fixed/draw.h	2026-12-27 09:29:04.485351067 -0800
-+++ b/src/fixed/draw.h	2026-12-27 09:29:04.486723196 -0800
-@@ -918,6 +918,19 @@
-     char buf[32];
-     int2str(fps, buf);
-     drawText(2, 16, buf, TEXT_ALIGN_LEFT);
-+#if defined(CD32X_SD) && !defined(CD32X_SDX)
-+    {   /* SD-1 V4: under the frame rate, while the music streams from the SD card - what it costs (ms a second that
-+           both SH2s stood still for its pieces) and the samples the core held this track (0 when all is well) */
-+        extern int32 gSndMs, gSndHeld;
-+        if (gSndMs >= 0)
-+        {
-+            int2str(gSndMs, buf);
-+            drawText(2, 32, buf, TEXT_ALIGN_LEFT);
-+            int2str(gSndHeld, buf);
-+            drawText(2, 48, buf, TEXT_ALIGN_LEFT);
-+        }
-+    }
-+#endif
- }
- 
- #ifdef PROFILING
 diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
---- a/src/platform/32x/Makefile	2026-12-27 09:29:04.347572943 -0800
-+++ b/src/platform/32x/Makefile	2026-12-27 09:29:04.351562447 -0800
-@@ -71,10 +71,22 @@
+index 44629f5..b57fe30 100755
+--- a/src/platform/32x/Makefile
++++ b/src/platform/32x/Makefile
+@@ -71,10 +71,22 @@ endif
  # too (asm/data.s leaves the levels out of the ROM in the CD32X build)
  CPPDEFS += -DCD32X
  endif
@@ -175,7 +180,7 @@ diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
  
  MDLDFLAGS = -T $(LDSCRIPTSDIR)/md.ld --oformat binary
  MDASFLAGS = -m68000 --register-prefix-optional
-@@ -114,7 +126,7 @@
+@@ -114,7 +126,7 @@ $(TARGET).elf: $(OBJS)
  	$(SHCC) $(SHLDFLAGS) $(OBJS) $(LIBS) -o $(TARGET).elf
  
  m68k.bin:
@@ -185,9 +190,10 @@ diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
  $(BUILD)/%.o: %.s
  	$(SHAS) $(SHASFLAGS) $(INCPATH) -o $@ $<
 diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
---- a/src/platform/32x/crt0.s	2026-12-27 09:29:04.459572950 -0800
-+++ b/src/platform/32x/crt0.s	2026-12-27 09:29:04.462301278 -0800
-@@ -605,12 +605,33 @@
+index 0a76840..4636dd0 100755
+--- a/src/platform/32x/crt0.s
++++ b/src/platform/32x/crt0.s
+@@ -605,12 +605,33 @@ pri_cmd_irq:
  
          ! handle CMD IRQ (remove nops if more than 8 cycles)
  
@@ -221,7 +227,7 @@ diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
  pci_sh2_frtctl:
          .long   0xfffffe10
  
-@@ -963,12 +984,44 @@
+@@ -963,12 +984,44 @@ sec_cmd_irq:
  
          ! handle CMD IRQ (remove nops if more than 8 cycles)
  
@@ -267,9 +273,22 @@ diff --git a/src/platform/32x/crt0.s b/src/platform/32x/crt0.s
          .long   0xfffffe10
  
 diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
---- a/src/platform/32x/fmv.inc	2026-12-24 20:01:00.000000000 -0800
-+++ b/src/platform/32x/fmv.inc	2026-12-27 14:31:39.505696036 -0800
-@@ -81,6 +81,11 @@
+index ee4b912..5274a96 100755
+--- a/src/platform/32x/fmv.inc
++++ b/src/platform/32x/fmv.inc
+@@ -39,7 +39,11 @@
+  * --------------------------------------------------------------------------------------- */
+ #define FMV_RING_SLOTS      60
+ #define FMV_RING            ((int32)FMV_RING_SLOTS << 15)
++#ifdef CD32X_SDX
++#define FMV_PRELOAD         16                  /* X V2: the card reads 5 times faster than a movie needs: half a second */
++#else
+ #define FMV_PRELOAD         (FMV_RING_SLOTS - 2)
++#endif
+ 
+ #define FMV_FILE_BASE       300                 /* subcpu/main.c: 300 + movie -> slot 16 */
+ #define FMV_MAX_LEN         0x1F0000            /* the level slot, up to the save area   */
+@@ -81,6 +85,11 @@ static uint16 gFmvSnd[2][FMV_SAMPLES] __attribute__((aligned(16)));
  static uint16* gFmvSndBlock[FMV_SND_BLOCKS];    /* set by the master before the sound starts */
  static int32 gFmvSndBlocks = 2;
  static int32 gFmvHolds = 0;                     /* FMV-2: blocks the sound had to hold (test) */
@@ -281,7 +300,7 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
  
  /* ----------------------------------------------------------------------------- the slave */
  struct FmvAudio
-@@ -205,18 +210,39 @@
+@@ -205,18 +214,39 @@ static void fmvAudio()                          /* slave: MARS_CMD_FMV_AUDIO */
  
      /* FMV-2: the ring.  play = the block the DMA plays, ready = blocks filled after it */
      int32 nb = FMV_SHARED(gFmvSndBlocks);
@@ -322,7 +341,7 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
          if (SH2_DMA_CHCR1 & 2)                  /* TE: the block is over - the next one at once */
          {
              SH2_DMA_CHCR1;                      /* TE read, then cleared by the next start */
-@@ -233,18 +259,28 @@
+@@ -233,18 +263,28 @@ static void fmvAudio()                          /* slave: MARS_CMD_FMV_AUDIO */
              }
              fmvAudioStart(buf[play]);
              FMV_SHARED(gFmvPlayed) += real[play];
@@ -354,7 +373,7 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
      SH2_DMA_CHCR1 = 0;                          /* stop, then slowly down to 0 (no click) */
      int32 last = FMV_PWM(a.val);
      if (last > FMV_CENTER * 2) last = FMV_CENTER * 2;
-@@ -433,6 +469,7 @@
+@@ -433,6 +473,7 @@ static void fmvFail(uint16 colour)              /* FMV-1c: why a movie didn't pl
  
  /* plays movie n (0 CORE, 1 MANSION, 2 CAFE, 3 SNOW, 4 LIFT, 5 VISION, 6 CANYON, 7 PYRAMID,
     8 PRISON, 9 ESCAPE, 10 END); false = not played (not on the disc / too big / no memory) */
@@ -362,7 +381,7 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
  static bool fmvPlay(int32 n)
  {
  #ifdef CD32X_OVERLAP
-@@ -457,7 +494,10 @@
+@@ -457,7 +498,10 @@ static bool fmvPlay(int32 n)
      if (len <= 8 || len >= (0x2000 << 15))      /* FMV-2: any size up to 256 MB */
      {
          renderScratchDone();
@@ -374,7 +393,7 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
          return false;
      }
  
-@@ -468,7 +508,7 @@
+@@ -468,7 +512,7 @@ static bool fmvPlay(int32 n)
      edpHome();                                  /* EDPAGES-1: the ring goes into page 1's slot */
  #endif
  
@@ -384,9 +403,10 @@ diff --git a/src/platform/32x/fmv.inc b/src/platform/32x/fmv.inc
      gCartLevel = -1;                            /* the level slot is the movie's now */
  
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
---- a/src/platform/32x/main.cpp	2026-12-24 20:01:00.000000000 -0800
-+++ b/src/platform/32x/main.cpp	2026-12-27 14:29:50.171027761 -0800
-@@ -27,8 +27,25 @@
+index 8b1a7d2..ebcb667 100755
+--- a/src/platform/32x/main.cpp
++++ b/src/platform/32x/main.cpp
+@@ -27,8 +27,25 @@ static void cdPause()               /* hardware rule: never hammer a COMM regist
      for (volatile int32 k = 0; k < 64; k++) {}
  }
  
@@ -412,7 +432,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      MARS_SYS_COMM0 = cmd;
      for (int32 n = 0; n < 2000000 && MARS_SYS_COMM0 != 0; n++)
          cdPause();
-@@ -65,6 +82,13 @@
+@@ -65,6 +82,13 @@ static void csSpin(volatile uint16* reg, uint16 value, int32 whileEqual, uint16
  
  static void cdCmdSafe(uint16 cmd)                    /* a command whose 68000 side holds RV = 1 */
  {
@@ -426,7 +446,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      MARS_SYS_COMM0 = cmd;
      csSpin(&MARS_SYS_COMM0, 0, 0, 0);                /* from SDRAM until COMM0 == 0 */
  }
-@@ -136,6 +160,10 @@
+@@ -136,6 +160,10 @@ static uint8 splashBarColor(int32 x, int32 y, int32 fill)
  
  static void splashBar(int32 done, int32 total)
  {
@@ -437,7 +457,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      int32 inner = (BAR_X1 - 2) - (BAR_X0 + 2);
      int32 fill = (total > 0) ? (inner * done) / total : 0;
      volatile uint16* fb = (volatile uint16*)&MARS_FRAMEBUFFER + 0x100;
-@@ -200,6 +228,10 @@
+@@ -200,6 +228,14 @@ static void splashBegin()
  
  static void splashProgress(int32 done, int32 total)
  {
@@ -445,10 +465,14 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
 +    (void)done; (void)total;                       /* SD-2: ... and no two page swaps a chunk for it */
 +    return;
 +#endif
++#ifdef CD32X_SDX
++    if ((done & 7) && done != total)               /* X V2: the bar every 8th chunk - its two page swaps took longer than */
++        return;                                    /* the chunk (the card gives 32 KB in about 45 ms) */
++#endif
      for (int32 i = 0; i < 2; i++)                  /* bar in both buffers, shown at once */
      {
          splashBar(done, total);
-@@ -284,10 +316,18 @@
+@@ -284,10 +320,18 @@ static const uint8* picLoad(int32 n)
  
  static void cdLoadFailed()                  /* red screen = a level could not be loaded */
  {
@@ -468,7 +492,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      }
      while (1) {}
  }
-@@ -493,7 +533,11 @@
+@@ -493,7 +537,11 @@ int32 osGetSystemTimeMS()
  #endif
  #define CS_CMD_GET      57
  #define CS_CMD_PIECE_IN 62
@@ -480,7 +504,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  static int32 rdPiece = -1;                         /* the piece in the Sub-CPU's buffer */
  static int32 csPieceOf(uint32 ofs);
  static uint32 csPieceBase(int32 piece);
-@@ -506,6 +550,9 @@
+@@ -506,6 +554,9 @@ static uint32 csPieceBase(int32 piece);
  static int32 csParkDepth = 0;
  static void csPark()
  {
@@ -490,7 +514,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      if (csParkDepth++ == 0)
      {
          MARS_WAIT();                             /* the slave between commands */
-@@ -515,6 +562,9 @@
+@@ -515,6 +566,9 @@ static void csPark()
  }
  static void csUnpark()
  {
@@ -500,7 +524,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      if (--csParkDepth == 0) MARS_SYS_COMM4 = 0;
  }
  
-@@ -872,6 +922,10 @@
+@@ -872,6 +926,10 @@ void updateInput()
          MARS_SYS_COMM2 = (uint16)sfxVol;
          cdCmd((uint16)(CD_CMD_GET_PAD | (sfx << 8)));
      }
@@ -511,7 +535,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  #endif
  #ifdef CD32X_BENCH
      mask = benchPad();                             /* BENCH-1: the scripted pad */
-@@ -1466,6 +1520,76 @@
+@@ -1466,6 +1524,76 @@ void sfxBankStart();
  void sfxBankStop();
  #include "fmv.inc"                  /* FMV-1: the movie player (osPlayVideo, fmvAudio) */
  #include "sfx.inc"                  /* SFX-2: the sound effects through the 32X PWM */
@@ -588,7 +612,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  #endif
  
  extern "C" void pri_vbi_handler()
-@@ -1498,7 +1622,13 @@
+@@ -1498,7 +1626,13 @@ extern "C" void secondary()
          uint32 sr;
          __asm__ volatile ("stc sr, %0" : "=r"(sr));
          sr = (sr & ~0xF0u) | 0x30u;
@@ -602,7 +626,7 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
      }
  #endif
  
-@@ -1608,6 +1738,12 @@
+@@ -1608,6 +1742,12 @@ int main()
      SH2_WDT_WTCSR_TCNT = 0xA53E;
  
      MARS_SYS_COMM4 = 0;
@@ -615,10 +639,11 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
  
  #ifdef CD32X
      /* on the console the Genesis layer (the loader's text) shows through the 32X picture */
-@@ -1626,6 +1762,17 @@
+@@ -1625,6 +1765,17 @@ int main()
+ #ifdef CD32X
      osSaveSlots();                                 /* SLOTS-1: ask the Sub-CPU once, at start */
      osUbOnDisc();                                  /* UB-1: likewise (no CD look-ups once music plays) */
- #endif
++#endif
 +#if defined(CD32X_SD) && !defined(CD32X_BENCH)
 +    {   /* V7 (the owner, 27 Dec 2026: "Start it using the CORE Video, then go into the game menu"): Core Design's logo
 +           movie first, as the PC game - from the SD card it streams at once.  A, B, C or Start ends it.  A card
@@ -629,14 +654,14 @@ diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
 +        osPlayVideo(0);
 +        gFmvQuiet = 0;
 +    }
-+#endif
+ #endif
      gameInit();
  #ifdef CD32X_BENCH
-     gSettings.video_fps = 0;                       /* BENCH-1: no fps counter in the pictures */
 diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
---- a/src/platform/32x/sfx.inc	2026-12-27 09:29:04.470717896 -0800
-+++ b/src/platform/32x/sfx.inc	2026-12-27 09:29:04.472146309 -0800
-@@ -61,6 +61,10 @@
+index ae09d8a..6792fe8 100755
+--- a/src/platform/32x/sfx.inc
++++ b/src/platform/32x/sfx.inc
+@@ -61,6 +61,10 @@ static int16 gSfxAcc[160];                      /* one block before the PWM conv
  static int32 gSfxRun = 0;                       /* slave: DMA running */
  static int32 gSfxPlaying;                       /* the block the DMA plays */
  static int32 gSfxMul, gSfxN, gSfxCenter, gSfxMax;
@@ -647,7 +672,7 @@ diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
  static const uint8* gSfxBank;                   /* slave copies of the shared bank */
  static const uint8* gSfxTable;
  static int32 gSfxBankCount;
-@@ -217,6 +221,10 @@
+@@ -217,6 +221,10 @@ static void sfxStart()                          /* slave: MARS_CMD_SFX_START */
      int32 cycle = (((clock << 1) / (rate * gSfxMul) + 1) >> 1) + 1;
      gSfxCenter = cycle >> 1;
      gSfxMax = gSfxCenter - 2;
@@ -658,7 +683,7 @@ diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
  
      for (int32 i = 0; i < SFX_CHANNELS; i++)
          gSfxChan[i].p = NULL;
-@@ -249,8 +257,122 @@
+@@ -249,8 +257,122 @@ static void sfxStop()                           /* slave: MARS_CMD_SFX_STOP */
  }
  
  /* ----------------------------------------------------------------------------- the master */
@@ -781,7 +806,7 @@ diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
      if (!gSfxOn)
          return;
      MARS_WAIT();
-@@ -276,6 +398,10 @@
+@@ -276,6 +398,10 @@ void sfxBankStart()                             /* after a level load: its bank,
      if (rate < 4000 || rate > 11025 || int32(rn & 0xFFFF) != n)
          return;
  
@@ -792,7 +817,7 @@ diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
      SFX_SHARED(gSfxData) = bank;
      SFX_SHARED(gSfxOffsets) = SFX_THROUGH(o);
      SFX_SHARED(gSfxCount) = n;
-@@ -302,6 +428,10 @@
+@@ -302,6 +428,10 @@ static void sfxPush(uint32 r)
  
  bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no bank */
  {
@@ -803,7 +828,7 @@ diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
      if (!gSfxOn)
          return false;
      if (index < 0 || index > 255 || volume <= 0)
-@@ -315,12 +445,18 @@
+@@ -315,12 +445,18 @@ bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no
  
  void sfxStopSample(int32 index)
  {
@@ -823,8 +848,9 @@ diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
          sfxPush(SFX_OP_STOPALL << 30);
  }
 diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
---- a/src/platform/32x/sound.cpp	2026-12-24 20:01:00.000000000 -0800
-+++ b/src/platform/32x/sound.cpp	2026-12-27 16:58:10.833366227 -0800
+index 555eaf9..6e4dd9e 100755
+--- a/src/platform/32x/sound.cpp
++++ b/src/platform/32x/sound.cpp
 @@ -16,10 +16,137 @@
  #define SND_CMD_STOP        54
  #define SND_TRACK_FIRST     2
@@ -963,7 +989,7 @@ diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
      MARS_SYS_COMM0 = cmd;
      for (int32 n = 0; n < 2000000 && MARS_SYS_COMM0 != 0; n++)
          for (volatile int32 k = 0; k < 64; k++) {}
-@@ -189,7 +316,7 @@
+@@ -189,7 +316,7 @@ void sndPlayTrack(int32 track)
          MARS_SYS_COMM2 = (uint16)(track | 0x8000);
          sndCmd(SND_CMD_PLAY);
          sndTrack = track;
@@ -972,7 +998,7 @@ diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
          return;
      }
  
-@@ -212,8 +339,28 @@
+@@ -212,8 +339,28 @@ void sndPlayTrack(int32 track)
      MARS_SYS_COMM2 = (uint16)(track | (sndLoops(track) ? 0 : 0x8000));
      sndCmd(SND_CMD_PLAY);
      sndTrack = track;
@@ -1002,7 +1028,7 @@ diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
  
  void sndForgetTrack()               /* FMV-1: a movie stopped the music - the engine restarts it */
  {
-@@ -248,9 +395,26 @@
+@@ -248,9 +395,26 @@ bool sndTrackIsPlaying()
          sndGrace--;
          return true;
      }
@@ -1030,9 +1056,10 @@ diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
      return false;
  }
 diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
---- a/src/platform/32x/src-md/Makefile	2026-12-27 09:29:04.476697499 -0800
-+++ b/src/platform/32x/src-md/Makefile	2026-12-27 09:29:04.478065252 -0800
-@@ -27,6 +27,17 @@
+index b36fe66..73af0a0 100755
+--- a/src/platform/32x/src-md/Makefile
++++ b/src/platform/32x/src-md/Makefile
+@@ -27,6 +27,17 @@ RM = rm -f
  TARGET = m68k
  LIBS = $(LIBPATH) -lc -lgcc -lnosys
  OBJS = crt0.o main.o kos.o cd.o
@@ -1051,9 +1078,10 @@ diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
  all: $(TARGET).bin
  
 diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
---- a/src/platform/32x/src-md/crt0.s	2026-12-27 09:29:04.479489223 -0800
-+++ b/src/platform/32x/src-md/crt0.s	2026-12-27 09:29:04.480748443 -0800
-@@ -103,6 +103,10 @@
+index 491799c..ad8b2f3 100755
+--- a/src/platform/32x/src-md/crt0.s
++++ b/src/platform/32x/src-md/crt0.s
+@@ -103,6 +103,10 @@ init_hardware:
          move.w  #0x9100,(a0) /* reg 17 - window hpos */
          move.w  #0x92FF,(a0) /* reg 18 - window vpos */
  
@@ -1064,7 +1092,7 @@ diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
          move.w  #0,0xA15128         /* controller 1 */
          move.w  #0,0xA1512A         /* controller 2 */
  | look for mouse
-@@ -195,9 +199,21 @@
+@@ -195,9 +199,21 @@ read_long:
  
          .global do_main
  do_main:
@@ -1086,7 +1114,7 @@ diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
  
          move.w  0xA15100,d0
          or.w    #0x8000,d0
-@@ -213,6 +229,14 @@
+@@ -213,6 +229,14 @@ main_loop:
  
  | process request from Master SH2
  handle_req:
@@ -1101,7 +1129,7 @@ diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
          cmpi.w  #0x01FF,d0
          bls     read_sram
          cmpi.w  #0x02FF,d0
-@@ -371,6 +395,12 @@
+@@ -371,6 +395,12 @@ vert_blank:
          move.l  d1,-(sp)
          move.l  d2,-(sp)
  
@@ -1114,7 +1142,7 @@ diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
          /* read controllers */
          move.w  0xA15128,d0
          andi.w  #0xF000,d0
-@@ -604,4 +634,8 @@
+@@ -604,4 +634,8 @@ gen_lvl2:
  cd_ok:
          dc.w    0
  
@@ -1124,9 +1152,10 @@ diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
 +
          .align  4
 diff --git a/src/platform/32x/src-md/main.c b/src/platform/32x/src-md/main.c
---- a/src/platform/32x/src-md/main.c	2026-12-27 09:29:04.482179509 -0800
-+++ b/src/platform/32x/src-md/main.c	2026-12-27 09:29:04.483584918 -0800
-@@ -118,7 +118,11 @@
+index 563c8be..738027c 100755
+--- a/src/platform/32x/src-md/main.c
++++ b/src/platform/32x/src-md/main.c
+@@ -118,7 +118,11 @@ uint16_t InitCD(void)
  
  int main(void)
  {

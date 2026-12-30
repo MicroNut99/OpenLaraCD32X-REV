@@ -782,10 +782,11 @@ static void c_piece(uint16_t write)
 #else /* OLSDX */
 /* ======== the Mega EverDrive X series: the card by SPI, FAT32 by the game (ol_x7.h); the music from a Sega CD ========
    No MCU and no FPGA core for a game on these carts.  The same commands:
-     38  the file found in the folder (its first cluster, its size)
-     46  the chunk's 64 sectors read straight into the cart (window 1 with W on).  About 202 KB/s on the owner's X7, so
-         a movie cannot stream while it plays: ring mode is not offered (no 0x100 in the answer), the engine then loads
-         a movie whole if it fits the level slot; a bigger one is "not on the card"
+     38  the file found in its folder (its first cluster, its size).  X V2: PKD/, ROQ/, RAW/ as on the PRO; a file that
+         is not there is looked for beside the .32x (X V1's flat folder)
+     46  the chunk's 64 sectors read straight into the cart (window 1 with W on).  X V2: ring mode too, so every movie
+         streams: the fast read loop does 829 KB/s on the owner's X5 (SDCard-DeepStorage xseries/x5probe, 29 Dec 2026),
+         the movies need 85-122 KB/s, 165 at most over 4 s.  X V1 had only the X7 probe's 202 KB/s to go by
      45 / 54 / 49  CD audio through the Sega CD (Mode 1: src-md/main.c InitCD, cd.s - the engine's own, as XProger's
          OpenLara 32X): play track (bit 15: once), stop, the drive's status.  Disc track N = game track N: the
          OpenLara CD32X disc in the drive.  No Sega CD, or no disc: no music
@@ -796,12 +797,15 @@ extern uint16_t cd_ok;                  /* main.c: the Sega CD answered */
 
 static int8_t   x_ready = 0;            /* 1 the card and the folder are there, -1 they are not */
 static uint32_t f_clu = 0;              /* the open file's first cluster */
+static uint32_t x_subs[3] = { 0, 0, 0 };        /* X V2: the clusters of PKD, ROQ, RAW (0: not on the card) */
+static char x_n3[3][4] SD_DATA = { "PKD", "ROQ", "RAW" };
 static uint16_t x_tmp[2048] = { 1 };    /* 8 sectors: the read loop's test, a save sector's read-back */
 static uint8_t  p14[4096] = { 1 };      /* save piece 14 (what is loaded in the cart): true only while the power is on */
 
 static int x_start(void) SD_ATTR;
 static void cd_do(uint8_t c) SD_ATTR;
 static void c_status(void) SD_ATTR;
+static void c_stop(void) SD_ATTR;
 static void sv_find(void) SD_ATTR;
 
 static int x_start(void)                /* (both SH2s parked) */
@@ -815,6 +819,8 @@ static int x_start(void)                /* (both SH2s parked) */
     if (x_mount())
         return -2;
     x_calibrate(x_lba(x_dir), (uint16_t *)sv_buf, x_tmp);
+    for (i = 0; i < 3; i++)
+        x_subs[i] = x_find(x_dir, x_n3[i], 1) == 0 ? xn_clu : 0;
     g_close();
     for (i = 0; i < 4096; i++)
         p14[i] = 0;
@@ -834,12 +840,13 @@ static void c_open(void)
     ol_park();
     r = x_start();
     if (!r) {
-        r = x_find(x_dir, name, 0);
+        uint32_t sub = x_subs[f_sub == d_pkd ? 0 : f_sub == d_movies ? 1 : 2];
+        r = sub ? x_find(sub, name, 0) : 4;
+        if (r)
+            r = x_find(x_dir, name, 0);
         g_close();
     }
     ol_unpark();
-    if (!r && f >= 300 && f < 311 && xn_size > 0x1F0000UL)
-        r = 0x400;                      /* a movie that would have to stream: not here */
     if (r) {
         fail(38, f, r);
         size = 0;
@@ -882,10 +889,12 @@ static void c_chunk(void)
         if (bad)
             fail(46, c, k);
     }
-    COMM12 = bad;                       /* (never 0x100: no ring mode) */
+    COMM12 = bad | (ring ? 0x100 : 0);
 }
 
-/* a command to the Sega CD's Sub-CPU program (cd.s): wait until it is ready, the command, its answer, acknowledged */
+/* a command to the Sega CD's Sub-CPU program (cd.s): wait until it is ready, the command, its answer, acknowledged.
+   Two commands in a row with no answer: it is gone, no more music (each wait has its limit, about two seconds) */
+static uint8_t  cd_late = 0;
 static void cd_do(uint8_t c)
 {
     uint32_t n;
@@ -893,24 +902,74 @@ static void cd_do(uint8_t c)
     *(vu8 *)0xA1200E = c;
     for (n = 0; n < 400000UL && !*(vu8 *)0xA1200F; n++) { }
     *(vu8 *)0xA1200E = 0;
+    if (n < 400000UL)
+        cd_late = 0;
+    else if (++cd_late > 1)
+        cd_ok = 0;
+}
+
+/* X V2: the drive needs some seconds after the power comes on (DRVINIT: it spins the disc up and reads its table of
+   contents), and a stop or a play in that time cancels it - the logo movie at the start stops "the music" just then, and
+   the title had no music at all (ares, 29 Dec 2026).  So nothing is stopped that was not started, and a track waits here
+   until the drive says it is ready: asked at once, then with every 8th pad command.  No disc, or the door open: the track
+   goes on waiting, and a disc put in later is read (the BIOS' DRVINIT again) and plays */
+static uint16_t cd_want = 0;            /* the track that waits, as in COMM2; 0 none */
+static uint8_t  cd_on = 0, cd_gone = 0, cd_ask = 0;
+static uint8_t cd_state(void) SD_ATTR;
+static void cd_next(void) SD_ATTR;
+
+static uint8_t cd_state(void)           /* the BIOS status word's high byte: 80 not ready, 40 open, 10 no disc */
+{
+    cd_do('D');
+    return cd_ok ? *(vu8 *)0xA12020 : 0xFF;
+}
+
+static void cd_next(void)
+{
+    uint8_t st = cd_state();
+    if (st == 0xFF)
+        return;
+    if (st & 0x80)
+        return;                         /* on its way */
+    if (st == 0x40 || st == 0x10) {
+        cd_gone = 1;
+        return;
+    }
+    if (cd_gone) {                      /* there is a disc now */
+        cd_gone = 0;
+        cd_do('C');
+        return;
+    }
+    *(vu16 *)0xA12010 = cd_want & 0x7FFF;
+    *(vu8 *)0xA12012 = (cd_want & 0x8000) ? 0 : 1;      /* once / repeat */
+    cd_do('P');
+    cd_want = 0;
+    cd_on = 1;
 }
 
 static void c_music(void)
 {
-    uint16_t t = COMM2;
     if (!cd_ok) { COMM12 = 0x8000; return; }
-    *(vu16 *)0xA12010 = t & 0x7FFF;
-    *(vu8 *)0xA12012 = (t & 0x8000) ? 0 : 1;    /* once / repeat */
-    cd_do('P');
+    cd_want = COMM2;
+    cd_ask = 0;
+    cd_next();
     COMM12 = 0;
 }
 
-/* 49: the drive's status in COMM12 (the BIOS status word's high byte: 01 playing, 03 scanning, 08 seeking; FF none) */
+static void c_stop(void)                /* 54 */
+{
+    cd_want = 0;
+    if (cd_ok && cd_on)
+        cd_do('S');
+    cd_on = 0;
+}
+
+/* 49: the drive's status in COMM12 (the BIOS status word's high byte: 01 playing, 03 scanning, 08 seeking; FF none).
+   A track that waits for a drive on its way counts as playing */
 static void c_status(void)
 {
     if (!cd_ok) { COMM12 = 0xFF; return; }
-    cd_do('D');
-    COMM12 = *(vu8 *)0xA12020;
+    COMM12 = cd_state();
 }
 
 /* ---- the saves ----------------------------------------------------------------------------------------------
@@ -1008,12 +1067,14 @@ void ol_cmd(uint16_t c)
         COMM10 = 0;
 #endif
         COMM8 = ol_pad;
+#ifdef OLSDX
+        if (cd_want && !(++cd_ask & 7))
+            cd_next();
+#endif
     }
 #ifdef OLSDX
-    else if (c == 54) {
-        if (cd_ok)
-            cd_do('S');
-    }
+    else if (c == 54)
+        c_stop();
     else if (c == 49)
         c_status();
 #endif

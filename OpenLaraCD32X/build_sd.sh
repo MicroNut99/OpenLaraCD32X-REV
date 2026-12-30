@@ -1,9 +1,10 @@
 #!/bin/bash
 # OpenLara32X_SDFX - the game from the Mega EverDrive PRO's SD card, no Sega CD and no boot stack:
 #   VERSION=V1 bash build_sd.sh        -> sd_out/OpenLara32X_SDFX/  (copy that folder to the root of the SD card)
-#   SDCART=X VERSION=V1 bash build_sd.sh -> sd_out_x/OpenLara32X_SDFX/  for the Mega EverDrive X series: the card by SPI
-#                                         (sd/ol_x7.h), the music as CD audio from a Sega CD with the OpenLara CD32X
-#                                         disc in it; no sound core, no MUSnn.BIN; only the movies that fit the cart
+#   SDCART=X VERSION=V2 bash build_sd.sh -> sd_out_x/OpenLara32X_SDFX/  for the Mega EverDrive X series, X5 and X7 alike
+#                                         (4 MB of the cart is all it uses): the card by SPI (sd/ol_x7.h), the music as CD
+#                                         audio from a Sega CD with the music disc in it (tools/make_music_cd.py; the
+#                                         OpenLara CD32X disc does too); no sound core, no MUSnn.BIN
 #
 # The folder: OpenLara32X_SDFX_<VERSION>.32x (start this one from the EverDrive's menu), mega-pro.rbf (the sound
 # core: fpga/doomsfx kit 4, fpga/doomsfx4 here - RBF=<file>), the levels (*.PKD, with their sound
@@ -70,14 +71,17 @@ echo "==> pictures"; python3 "$HERE/tools/make_ol_pictures.py" "${PS1PICS:-$HERE
 echo "    $(ls "$OUT"/IMAGE*.RAW 2>/dev/null | wc -l) pictures"
 rm -rf "$T"
 echo "==> movies";   for f in "$HERE"/fmv/*.ROQ; do [ -f "$f" ] && cp "$f" "$OUT/"; done; echo "    $(ls "$OUT"/*.ROQ 2>/dev/null | wc -l) movies"
-if [ "$SDCART" = X ]; then echo "==> music: CD audio (the OpenLara CD32X disc in the Sega CD)"; else
+if [ "$SDCART" = X ]; then echo "==> music: CD audio (the music disc in the Sega CD: tools/make_music_cd.py)"; else
 echo "==> music";    rm -f "$OUT"/MUS[0-9][0-9].BIN; python3 "$HERE/tools/ol_sd_music.py" "$HERE/music_map.txt" "$HERE/soundtrack_wav" "$OUT" | tail -${MUSLINES:-70}
 if [ -f "$RBF" ]; then cp "$RBF" "$OUT/mega-pro.rbf"; else echo "==> NO mega-pro.rbf yet ($RBF): build it with Quartus (fpga/doomsfx7/quartus/build_doomsfx.bat) and put it in the folder"; fi; fi
 if [ ! -f "$OUT/OPENLARA.SAV" ]; then python3 "$HERE/tools/ol_sd_rom.py" --sav "$OUT/OPENLARA.SAV"; echo "==> OPENLARA.SAV: new, empty"; else echo "==> OPENLARA.SAV: kept"; fi
 rm -f "$OUT"/*.cue
 # V8: the PRO's card folder in folders by extension (ol_sd.c d_pkd...): PKD, SFX, ROQ, RAW, and MUS for MUSnn.BIN; the
-# .32x, mega-pro.rbf and OPENLARA.SAV beside them.  The X series reads the one folder.
-if [ "$SDCART" != X ]; then
+# .32x, mega-pro.rbf and OPENLARA.SAV beside them.  X V2: the X series the same, without SFX and MUS.
+if [ "$SDCART" = X ]; then
+  for d in PKD ROQ RAW; do rm -rf "$OUT/$d"; mkdir -p "$OUT/$d"; done
+  mv "$OUT"/*.PKD "$OUT/PKD/"; mv "$OUT"/*.ROQ "$OUT/ROQ/" 2>/dev/null || true; mv "$OUT"/IMAGE*.RAW "$OUT/RAW/" 2>/dev/null || true
+else
   for d in LEVELS MOVIES PICS MUSIC levels movies pics mus PKD SFX ROQ RAW MUS; do rm -rf "$OUT/$d"; done; mkdir -p "$OUT/PKD" "$OUT/SFX" "$OUT/ROQ" "$OUT/RAW" "$OUT/MUS"
   mv "$OUT"/*.PKD "$OUT/PKD/"; mv "$OUT"/*.SFX "$OUT/SFX/" 2>/dev/null || true
   mv "$OUT"/*.ROQ "$OUT/ROQ/" 2>/dev/null || true; mv "$OUT"/IMAGE*.RAW "$OUT/RAW/" 2>/dev/null || true
@@ -94,6 +98,12 @@ fi
 cp "$HERE/sd/CREDITS.TXT" "$OUT/CREDITS.TXT"      # (V9: who made what, for the player)
 # the player's readme (the owner, 28 Dec 2026: "copy the readme to the game folder PLAYERS_README.md") with this build's
 # name, and sd/sdfolder/'s note in each folder
-[ "$SDCART" != X ] && sed -e "s/@VERSION@/$VERSION/" -e "s/@ROM@/$RNAME.32x/g" "$HERE/PLAYERS_README.md" > "$OUT/PLAYERS_README.md"   # (the PRO's: the X series has its own folder)
+PR="$HERE/PLAYERS_README.md"; [ "$SDCART" = X ] && PR="$HERE/PLAYERS_README_X.md"
+[ -f "$PR" ] && sed -e "s/@VERSION@/$VERSION/" -e "s/@ROM@/$RNAME.32x/g" "$PR" > "$OUT/PLAYERS_README.md"
 for d in PKD SFX ROQ RAW MUS MUM MUL; do [ -d "$OUT/$d" ] && cp "$HERE/sd/sdfolder/$d/README.TXT" "$OUT/$d/README.TXT"; done
+if [ "$SDCART" = X ]; then python3 - "$OUT/ROQ/README.TXT" <<'PY'
+import sys,re                                     # (the X series passes over a missing movie with no yellow screen)
+p=sys.argv[1]; t=open(p,newline='').read(); open(p,'w',newline='').write(re.sub(r'skipped \(the screen is\s+yellow for a second; no flash for CORE\)','skipped',t))
+PY
+fi
 echo "==> done: $OUT  ($(du -sh "$OUT" | cut -f1)).  Copy the folder to the SD card's root, start $RNAME.32x"
