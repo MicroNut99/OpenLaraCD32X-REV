@@ -39,6 +39,7 @@ Each folder has its own `README.TXT`.
 
 - Core Design's logo movie plays first, then the menu. **A, B, C or Start ends any movie.**
 - **New game**: Game (the passport) > Caves in the list. A saved game, when there is one, is the line above the list.
+- **Unfinished Business**: its four levels, Return to Egypt to The Hive, are in the same list, after The Great Pyramid.
 - The story's movies play before their levels. A level picked from the list, or a loaded save, starts without one.
 - **Saves** go to `OPENLARA.SAV`. To keep them when you update, copy that file into the new folder.
 

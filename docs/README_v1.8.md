@@ -259,7 +259,7 @@ slots come first. A v1.5 save stays loadable. Saving is not available in Lara's 
   are silent.
 - Cut-scene sound can start a moment late (the CD drive seeks to the track).
 - The big movies wait about 16 s for their first 1.8 MB (red bar) before they start.
-- *Unfinished Business* is not included (its levels were never converted).
+- *Unfinished Business* needs its four level files (Tomb Raider Gold, or the free download); without them the passport leaves it out.
 - The Midas gold look (Lara turning to gold) is not drawn; the death itself works.
 - About 10–16 frames per second (10–13 in fights) – see **Frame rate** below.
 
