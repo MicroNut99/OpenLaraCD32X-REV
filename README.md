@@ -58,6 +58,8 @@ A 3-button pad has no walk, roll and look.
 - Mutants, centaurs and the giant fall when they die; in the original they burst into pieces.
 - The darts and bullets of human enemies hit at once, with nothing to see in flight. An enemy may now and then shoot through a thin wall.
 - Lara does not turn to gold on Midas' hand; she does die.
+- The disc version v1.8 is older than these sounds: it has no waterfalls, lava or hum under water, and the two Great Pyramid bosses do not
+  fight properly in it.
 - The disc version: a big movie waits about 16 seconds before it starts, and a cut-scene's sound can start a moment late.
 
 ## Building
