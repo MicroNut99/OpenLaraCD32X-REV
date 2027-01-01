@@ -24,8 +24,8 @@ To play: [the PRO's readme](OpenLaraCD32X/PLAYERS_README.md), [the X5's and X7's
 - **Unfinished Business**: Return to Egypt, Temple of the Cat, Atlantean Stronghold and The Hive, in the passport's list after the Great
   Pyramid. They are there when the card or the disc has their files.
 - **Every enemy, trap and moving object**, with the rooms that change during a level.
-- **Sound effects**: all of them, the animals and creatures too. On the PRO they play through the cart's FPGA, six at once at
-  22,050 Hz; on the X5, the X7 and the disc version through the 32X, up to eight at once.
+- **Sound effects**, the animals and creatures too: every level's own samples, 83 to 110 samples a level (checked against the original files, 31 Dec 2026). On
+  the PRO they play through the cart's FPGA, six at once at 22,050 Hz; on the X5, the X7 and the disc version through the 32X, up to eight at once.
 - **Music**, with the story's cues and voices if you supply them. On the PRO: Sound > Music has Off, Low, Medium, High, and CD when the disc is in.
 - **Movies** at their places in the story, and in the title's passport. A, B, C or Start ends one.
 - **16 save slots** and your settings, in a file on the SD card (`OPENLARA.SAV`), or in the RAM cart with the disc version.
@@ -48,6 +48,8 @@ A 3-button pad has no walk, roll and look.
 ## Known limitations
 
 - 9 to 16 frames a second in the levels, as measured on the console. The cart changes the loading and the sound, not the drawing.
+- **Sounds that do not play yet**: the 71 fixed sound spots in six levels, such as waterfalls and lava (Lost Valley 10, Tomb of Qualopec 1, Tomb of Tihocan 1,
+  Natla's Mines 13, Atlantis 38, The Great Pyramid 8; their samples are in the game's files), and the hum under water.
 - The darts and bullets of human enemies hit at once, with nothing to see in flight. An enemy may now and then shoot through a thin wall.
 - Lara does not turn to gold on Midas' hand; she does die.
 - The disc version: a big movie waits about 16 seconds before it starts, and a cut-scene's sound can start a moment late.
