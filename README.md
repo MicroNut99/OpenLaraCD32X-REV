@@ -13,9 +13,9 @@ The whole game: all 15 levels, Lara's Home, the four **Unfinished Business** lev
 
 | Version | Needs | Loads from | Music | State |
 |---|---|---|---|---|
-| `OpenLara32X_SDFX` | 32X, Mega EverDrive **PRO** | the SD card | the SD card, or the music disc in a Sega CD | V10 runs on the console; V12 in the ares emulator only |
-| `OpenLara32X_SDFX_X5` | 32X, Mega EverDrive **X5**, a Sega CD for the music | the SD card | the music disc | V3: in the ares emulator only |
-| `OpenLara32X_SDFX_X7` | 32X, Mega EverDrive **X7**, a Sega CD for the music | the SD card | the music disc | V3: in the ares emulator only |
+| `OpenLara32X_SDFX` | 32X, Mega EverDrive **PRO** | the SD card | the SD card, or the music disc in a Sega CD | V10 runs on the console; V13 in the ares emulator only |
+| `OpenLara32X_SDFX_X5` | 32X, Mega EverDrive **X5**, a Sega CD for the music | the SD card | the music disc | V4: in the ares emulator only |
+| `OpenLara32X_SDFX_X7` | 32X, Mega EverDrive **X7**, a Sega CD for the music | the SD card | the music disc | V4: in the ares emulator only |
 | The disc version, v1.8 | 32X, Sega CD, a RAM cart of 4 MB | the disc | the disc | [docs/README_v1.8.md](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob/sdcard/docs/README_v1.8.md) |
 
 The X5 and X7 versions run without a Sega CD too, with sound effects and no music.
@@ -28,8 +28,10 @@ To play: [the PRO's readme](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob
 - **Unfinished Business**: Return to Egypt, Temple of the Cat, Atlantean Stronghold and The Hive, in the passport's list after the Great
   Pyramid. They are there when the card or the disc has their files.
 - **Every enemy, trap and moving object**, with the rooms that change during a level.
-- **Sound effects**, the animals and creatures too: every level's own samples, 83 to 110 samples a level (checked against the original files, 31 Dec 2026). On
-  the PRO they play through the cart's FPGA, six at once at 22,050 Hz; on the X5, the X7 and the disc version through the 32X, up to eight at once.
+- **Sound effects**: every sound the original game plays, from the original's own samples - Lara, the animals and creatures, the traps, and
+  the places themselves (waterfalls, lava, machines, the hum under water). Checked level by level against the original files, 31 Dec 2026.
+  On the PRO they play through the cart's FPGA, six at once at 22,050 Hz; on the X5, the X7 and the disc version through the 32X, up to
+  eight at once.
 - **Music**, with the story's cues and voices if you supply them. On the PRO: Sound > Music has Off, Low, Medium, High, and CD when the disc is in.
 - **Movies** at their places in the story, and in the title's passport. A, B, C or Start ends one.
 - **16 save slots** and your settings, in a file on the SD card (`OPENLARA.SAV`), or in the RAM cart with the disc version.
@@ -52,8 +54,8 @@ A 3-button pad has no walk, roll and look.
 ## Known limitations
 
 - 9 to 16 frames a second in the levels, as measured on the console. The cart changes the loading and the sound, not the drawing.
-- **Sounds that do not play yet**: the 71 fixed sound spots in six levels, such as waterfalls and lava (Lost Valley 10, Tomb of Qualopec 1, Tomb of Tihocan 1,
-  Natla's Mines 13, Atlantis 38, The Great Pyramid 8; their samples are in the game's files), and the hum under water.
+- On the X5 and X7 the secrets' chime and the spoken lines are on the music disc: without it they are not heard.
+- Mutants, centaurs and the giant fall when they die; in the original they burst into pieces.
 - The darts and bullets of human enemies hit at once, with nothing to see in flight. An enemy may now and then shoot through a thin wall.
 - Lara does not turn to gold on Midas' hand; she does die.
 - The disc version: a big movie waits about 16 seconds before it starts, and a cut-scene's sound can start a moment late.
@@ -69,13 +71,14 @@ add `EGYPT.PHD`, `CAT.PHD`, `END.PHD` and `END2.PHD` from Tomb Raider Gold.
 1. Clone OpenLara (`3b268ca`) into `OpenLaraCD32X/OpenLara-src` and apply [engine/openlara-cd32x.patch](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob/sdcard/engine/README.md).
 2. Convert the levels, the movies and the music: [docs/OPENLARA_CD32X_HANDOFF.md](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob/sdcard/docs/OPENLARA_CD32X_HANDOFF.md),
    [docs/CONTENT.md](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob/sdcard/docs/CONTENT.md).
-3. In `OpenLaraCD32X`:
+3. The hum under water, from one of your level files: `python3 tools/ol_sfx_add.py --wav LEVEL2.PHD gba/packer/out32x/UNDERWATER.WAV`.
+4. In `OpenLaraCD32X`:
 
 | Command | Makes |
 |---|---|
-| `VERSION=V12 bash build_sd.sh` | the PRO's folder for the SD card |
-| `SDCART=X5 VERSION=V3 bash build_sd.sh` | the X5's |
-| `SDCART=X7 VERSION=V3 bash build_sd.sh` | the X7's |
+| `VERSION=V13 bash build_sd.sh` | the PRO's folder for the SD card |
+| `SDCART=X5 VERSION=V4 bash build_sd.sh` | the X5's |
+| `SDCART=X7 VERSION=V4 bash build_sd.sh` | the X7's |
 | `python3 tools/make_music_cd.py music_map.txt soundtrack_wav <out>` | the music disc |
 | `bash build.sh` | the disc version |
 
