@@ -325,12 +325,16 @@ static const char *f_name(uint16_t f, uint16_t *pslot)
     if (f >= 100 && f < 125)        name = n_level[f - 100];
     else if (f >= 200 && f < 225) { name = n_level[f - 200]; slot = CAVES_SLOT; }
     else if (f >= 300 && f < 311)   name = n_fmv[f - 300];
-    else if (f >= 400 && f < 425) {     /* V6: <LEVEL>.SFX, the level's sound effects as the sound core's bank
+    else if (f >= 400 && f < 425) {     /* (the X series: <LEVEL>.PCM, for the Sega CD's PCM chip: c_scd)  V6: <LEVEL>.SFX, the level's sound effects as the sound core's bank
                                            (fpga/doomsfx 'SB': tools/ol_sfx_fx.py) - to the cart's second chip, 0x800000 */
         const char *s = n_level[f - 400];
         uint16_t i = 0;
         while (s[i] && s[i] != '.' && i < 8) { n_sfx[i] = s[i]; i++; }
+#ifdef OLSDX
+        n_sfx[i++] = '.'; n_sfx[i++] = 'P'; n_sfx[i++] = 'C'; n_sfx[i++] = 'M'; n_sfx[i] = 0;
+#else
         n_sfx[i++] = '.'; n_sfx[i++] = 'S'; n_sfx[i++] = 'F'; n_sfx[i++] = 'X'; n_sfx[i] = 0;
+#endif
         name = n_sfx; slot = SFX_SLOT;
     }
     else if (f >= 1 && f < 32) {
@@ -876,8 +880,8 @@ static char sd_folder[] SD_DATA = "/OpenLara32X_SDFX_X7";
 
 static int8_t   x_ready = 0;            /* 1 the card and the folder are there, -1 they are not */
 static uint32_t f_clu = 0;              /* the open file's first cluster */
-static uint32_t x_subs[3] = { 0, 0, 0 };        /* X V2: the clusters of PKD, ROQ, RAW (0: not on the card) */
-static char x_n3[3][4] SD_DATA = { "PKD", "ROQ", "RAW" };
+static uint32_t x_subs[4] = { 0, 0, 0, 0 };     /* X V2: the clusters of PKD, ROQ, RAW (0: not on the card); X5/X7 V5: PCM */
+static char x_n3[4][4] SD_DATA = { "PKD", "ROQ", "RAW", "PCM" };
 static uint16_t x_tmp[2048] = { 1 };    /* 8 sectors: the read loop's test, a save sector's read-back */
 static uint8_t  p14[4096] = { 1 };      /* save piece 14 (what is loaded in the cart): true only while the power is on */
 
@@ -897,7 +901,7 @@ static int x_start(void)                /* (both SH2s parked) */
     if (x_mount())
         return -2;
     x_calibrate(x_lba(x_dir), (uint16_t *)sv_buf, x_tmp);
-    for (i = 0; i < 3; i++)
+    for (i = 0; i < 4; i++)
         x_subs[i] = x_find(x_dir, x_n3[i], 1) == 0 ? xn_clu : 0;
     g_close();
     for (i = 0; i < 4096; i++)
@@ -918,7 +922,7 @@ static void c_open(void)
     ol_park();
     r = x_start();
     if (!r) {
-        uint32_t sub = x_subs[f_sub == d_pkd ? 0 : f_sub == d_movies ? 1 : 2];
+        uint32_t sub = x_subs[f_sub == d_pkd ? 0 : f_sub == d_movies ? 1 : f_sub == d_sfx ? 3 : 2];
         r = sub ? x_find(sub, name, 0) : 4;
         if (r)
             r = x_find(x_dir, name, 0);
@@ -968,6 +972,64 @@ static void c_chunk(void)
             fail(46, c, k);
     }
     COMM12 = bad | (ring ? 0x100 : 0);
+}
+
+/* X5/X7 V5 (the owner, 31 Dec 2026: "use the SegaCD for sound effect and cdda"): the level's effects on the Sega CD's PCM chip.
+   85: COMM2 = a 32 KB chunk of the open file (<LEVEL>.PCM, 22 chunks at most), in order from 0: read from the card into the
+       Word RAM, given to the Sub-CPU after chunk 7 and 13 (it copies them into its program memory, 0x10000 and 0x50000) and
+       after the last (from 14 on they stay in the Word RAM, its 0x80000), which starts the effects.  COMM12 0 done, 1 not
+       (no Sega CD, a file too long, the card): the 32X plays the effects then
+   86: one or two requests for the effects (the high byte: how many): COMM2 and COMM12 the first's two halves, COMM8L the
+       second.  sd/ol_scd.s has the rest
+   Local to this program: on the CD32X stack 85 and 86 are free (the ledger) */
+static void c_scd(void) SD_ATTR;
+static void c_fx(uint16_t n) SD_ATTR;
+static void cd_do(uint8_t c);
+
+static void c_scd(void)
+{
+    uint16_t c = COMM2, n = (uint16_t)((f_len + 32767) >> 15), g, k, bad = 0;
+    uint32_t off = (uint32_t)c << 15, left, i;
+
+    if (!cd_ok || !f_len || n > 22 || c >= n) { COMM12 = 1; return; }
+    g = c < 8 ? 0 : c < 14 ? 8 : 14;
+    if (c == g) {                       /* the Word RAM, please */
+        cd_do('W');
+        for (i = 0; i < 400000UL && !(*(vu8 *)0xA12003 & 1); i++) { }
+        if (!(*(vu8 *)0xA12003 & 1)) { fail(85, c, 1); COMM12 = 1; return; }
+    }
+    left = f_len - off;
+    k = left >= 32768 ? 64 : (uint16_t)((left + 511) >> 9);
+    ol_park();
+    xf_first = f_clu;
+    for (i = 0; i < k && !bad; i++) {
+        uint32_t l = x_map((off >> 9) + i);
+        if (!l || g_words(l, 0, (uint16_t *)(uintptr_t)(0x600000UL + ((uint32_t)(c - g) << 15) + (i << 9)), 256))
+            bad = 1;
+    }
+    g_close();
+    ol_unpark();
+    if (bad) { fail(85, c, 2); COMM12 = 1; return; }
+    if (c == 7 || c == 13 || c + 1 == n) {
+        *(vu8 *)0xA12003 = 2;           /* DMNA: back to the Sub-CPU */
+        *(vu16 *)0xA12010 = g == 0 ? 1 : g == 8 ? 5 : 0;
+        *(vu16 *)0xA12012 = (uint16_t)(c - g + 1);
+        cd_do('L');
+        if (c + 1 == n)
+            cd_do('G');
+    }
+    COMM12 = cd_ok ? 0 : 1;
+}
+
+static void c_fx(uint16_t n)
+{
+    if (!cd_ok) return;
+    *(vu16 *)0xA12010 = n;
+    *(vu16 *)0xA12014 = COMM2;
+    *(vu16 *)0xA12016 = COMM12;
+    *(vu16 *)0xA12018 = COMM8;
+    *(vu16 *)0xA1201A = COMM10;
+    cd_do('X');
 }
 
 /* X V2: the drive needs some seconds after the power comes on (DRVINIT: it spins the disc up and reads its table of
@@ -1147,6 +1209,12 @@ void ol_cmd(uint16_t c)
 #ifndef OLSDX
     else if (c == 47)
         c_next();
+#endif
+#ifdef OLSDX
+    else if (lo == 86)
+        c_fx(c >> 8);
+    else if (c == 85)
+        c_scd();
 #endif
     else if (c == 57)
         COMM8 = (uint16_t)(sv_buf[(COMM2 & 0x7FF) << 1] << 8 | sv_buf[((COMM2 & 0x7FF) << 1) + 1]);

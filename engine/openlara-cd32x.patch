@@ -78,7 +78,7 @@ index fc4b271..dca31bd 100755
  
  void Camera::toCombat()
 diff --git a/src/fixed/common.h b/src/fixed/common.h
-index a7d39f1..7c2a45d 100755
+index a7d39f1..aac74ab 100755
 --- a/src/fixed/common.h
 +++ b/src/fixed/common.h
 @@ -444,7 +444,11 @@ extern uint8* vramPtr;
@@ -193,7 +193,7 @@ index a7d39f1..7c2a45d 100755
  
      SND_SWORD           = 103,
      SND_EXPLOSION       = 104,
-@@ -1952,8 +1970,14 @@ enum SoundID
+@@ -1952,9 +1970,18 @@ enum SoundID
      SND_FLAME           = 150,
      SND_DART            = 151,
          
@@ -206,9 +206,13 @@ index a7d39f1..7c2a45d 100755
      SND_MUTANT_DEATH    = 171,
 +    SND_CHAIN_BLOCK     = 172,      // AUDIO-1
      SND_SECRET          = 173,
++    SND_LARA_SETUP      = 205,      // AUDIO-2: in the title only: the original's sound setup
++
++    SND_LARSON_RICOCHET = 78,       // AUDIO-2
  
      SND_HELICOPTER      = 297,
-@@ -2479,6 +2503,29 @@ enum StringID {
+ 
+@@ -2479,6 +2506,29 @@ enum StringID {
      , STR_TR3_CITY
      , STR_TR3_CHAMBER
      , STR_TR3_STPAUL
@@ -238,7 +242,7 @@ index a7d39f1..7c2a45d 100755
  
      , STR_MAX
  };
-@@ -2862,8 +2909,23 @@ bool useSwitch(ItemObj* item, int32 timer);
+@@ -2862,8 +2912,23 @@ bool useSwitch(ItemObj* item, int32 timer);
  bool useKey(ItemObj* item, ItemObj* lara);
  bool usePickup(ItemObj* item);
  
@@ -262,7 +266,7 @@ index a7d39f1..7c2a45d 100755
  bool gameSave();
  bool gameLoad();
  
-@@ -2879,6 +2941,9 @@ bool sndTrackIsPlaying();
+@@ -2879,6 +2944,9 @@ bool sndTrackIsPlaying();
  void sndStopTrack();
  void sndStopSample(int32 index);
  void sndStop();
@@ -272,7 +276,7 @@ index a7d39f1..7c2a45d 100755
  
  void palGrayRemap(uint8* data, int32 size);
  void palSet(const uint16* palette, int32 gamma, int32 bright);
-@@ -2893,6 +2958,9 @@ int32 osGetSystemTimeMS();
+@@ -2893,6 +2961,9 @@ int32 osGetSystemTimeMS();
  bool osSaveSettings();
  bool osLoadSettings();
  bool osCheckSave();
@@ -307,7 +311,7 @@ index f65c490..5acb155 100755
  
  #ifdef PROFILING
 diff --git a/src/fixed/enemy.h b/src/fixed/enemy.h
-index 4325cac..7818681 100755
+index 4325cac..0f1ce3d 100755
 --- a/src/fixed/enemy.h
 +++ b/src/fixed/enemy.h
 @@ -376,7 +376,11 @@ struct Enemy : ItemObj
@@ -322,7 +326,7 @@ index 4325cac..7818681 100755
      }
  
      bool checkZone(int16 boxIndex)
-@@ -440,6 +444,82 @@ struct Enemy : ItemObj
+@@ -440,6 +444,87 @@ struct Enemy : ItemObj
          return level.zones[gSaveGame.flipped][extraE->nav.zoneType];
      }
  
@@ -350,7 +354,12 @@ index 4325cac..7818681 100755
 +            p.x += (rand_draw() - 0x4000) >> 6;
 +            p.z += (rand_draw() - 0x4000) >> 6;
 +            p.y = tinfo.target->roomFloor;
-+            fxRicochet(tinfo.target->room, p, true);
++            if (type == ITEM_LARSON && int16(level.soundMap[SND_LARSON_RICOCHET]) >= 0) {
++                fxRicochet(tinfo.target->room, p, false);       // AUDIO-2: his gun's own, which the PC game never plays
++                soundPlay(SND_LARSON_RICOCHET, &p);
++            } else {
++                fxRicochet(tinfo.target->room, p, true);
++            }
 +        }
 +    }
 +
@@ -405,7 +414,7 @@ index 4325cac..7818681 100755
      void bite(int32 damage, const vec3i &offset, int32 joint)
      {
          if (!tinfo.target)
-@@ -451,6 +531,21 @@ struct Enemy : ItemObj
+@@ -451,6 +536,21 @@ struct Enemy : ItemObj
          tinfo.target->hit(damage, offset, 0);
      }
  
@@ -427,7 +436,7 @@ index 4325cac..7818681 100755
      void updateLocation()
      {
          Room* oldRoom = room;
-@@ -459,6 +554,11 @@ struct Enemy : ItemObj
+@@ -459,6 +559,11 @@ struct Enemy : ItemObj
  
          int32 h = pos.y - roomFloor; 
          bool badPos = (h > extraE->nav.stepHeight) || (h < extraE->nav.dropHeight);
@@ -439,7 +448,7 @@ index 4325cac..7818681 100755
  
          if (!badPos)
          {
-@@ -508,6 +608,8 @@ struct Enemy : ItemObj
+@@ -508,6 +613,8 @@ struct Enemy : ItemObj
                  angle.x = angleLerp(angle.x, pitch, ANGLE_1);
  
                  updateRoom();
@@ -448,7 +457,7 @@ index 4325cac..7818681 100755
              } else {
                  if (pos.y > roomFloor) {
                      pos.y = roomFloor;
-@@ -594,6 +696,10 @@ struct Enemy : ItemObj
+@@ -594,6 +701,10 @@ struct Enemy : ItemObj
              }
          } else {
              gSaveGame.kills++;
@@ -459,7 +468,7 @@ index 4325cac..7818681 100755
          #ifdef HIDE_CORPSES
              corpseTimer = HIDE_CORPSES;
          #endif
-@@ -634,8 +740,11 @@ struct Enemy : ItemObj
+@@ -634,8 +745,11 @@ struct Enemy : ItemObj
          }
  
      #ifdef HIDE_CORPSES
@@ -472,7 +481,7 @@ index 4325cac..7818681 100755
              deactivate();
              flags &= ~ITEM_FLAG_STATUS;
              flags |= ITEM_FLAG_STATUS_INVISIBLE;
-@@ -654,6 +763,7 @@ struct Enemy : ItemObj
+@@ -654,6 +768,7 @@ struct Enemy : ItemObj
          }
  
          goalState = updateState();
@@ -480,7 +489,7 @@ index 4325cac..7818681 100755
  
          animProcess();
  
-@@ -665,6 +775,7 @@ struct Enemy : ItemObj
+@@ -665,6 +780,7 @@ struct Enemy : ItemObj
  
          if ((flags & ITEM_FLAG_STATUS) == ITEM_FLAG_STATUS_INACTIVE)
          {
@@ -488,7 +497,7 @@ index 4325cac..7818681 100755
              flags &= ~ITEM_FLAG_COLLISION;
              health = NOT_ENEMY;
              disable();
-@@ -679,6 +790,20 @@ struct Enemy : ItemObj
+@@ -679,6 +795,20 @@ struct Enemy : ItemObj
          return goalState;
      }
  
@@ -509,7 +518,7 @@ index 4325cac..7818681 100755
      virtual void initExtra()
      {
          // empty
-@@ -727,6 +852,107 @@ struct Enemy : ItemObj
+@@ -727,6 +857,107 @@ struct Enemy : ItemObj
  struct Doppelganger : Enemy
  {
      Doppelganger(Room* room) : Enemy(room, LARA_MAX_HEALTH, 10, 0, 0) {}
@@ -617,7 +626,7 @@ index 4325cac..7818681 100755
  };
  
  
-@@ -1194,6 +1420,33 @@ struct Bat : Enemy
+@@ -1194,6 +1425,33 @@ struct Bat : Enemy
  
  struct Crocodile : Enemy
  {
@@ -651,7 +660,7 @@ index 4325cac..7818681 100755
      Crocodile(Room* room) : Enemy(room, 20, 341, 600, AGGRESSION_LVL_2) {}
  
      virtual void initExtra()
-@@ -1204,69 +1457,134 @@ struct Crocodile : Enemy
+@@ -1204,69 +1462,134 @@ struct Crocodile : Enemy
          } else {
              extraE->nav.stepHeight = 20 * 1024;
              extraE->nav.dropHeight = -20 * 1024;
@@ -828,7 +837,7 @@ index 4325cac..7818681 100755
      };
  
      enum {
-@@ -1274,30 +1592,29 @@ struct Rex : Enemy
+@@ -1274,30 +1597,29 @@ struct Rex : Enemy
          STATE_STOP,
          STATE_WALK,
          STATE_RUN,
@@ -873,7 +882,7 @@ index 4325cac..7818681 100755
  
          switch (state)
          {
-@@ -1305,20 +1622,21 @@ struct Rex : Enemy
+@@ -1305,20 +1627,21 @@ struct Rex : Enemy
              {
                  if (nextState)
                      return nextState;
@@ -901,7 +910,7 @@ index 4325cac..7818681 100755
                      nextState = STATE_ROAR;
                      return STATE_STOP;
                  }
-@@ -1327,41 +1645,31 @@ struct Rex : Enemy
+@@ -1327,41 +1650,31 @@ struct Rex : Enemy
  
              case STATE_RUN:
              {
@@ -924,14 +933,8 @@ index 4325cac..7818681 100755
                  break;
              }
  
+-            case STATE_BITE:
 +            case STATE_ROAR:
-+            {
-+                extraE->maxTurn = ENEMY_TURN_2;
-+                break;
-+            }
-+
-+            case STATE_ATTACK:
-             case STATE_BITE:
              {
 -                nextState = STATE_WALK;
 -                if (hitMask & HIT_MASK)
@@ -951,15 +954,21 @@ index 4325cac..7818681 100755
 -                        tinfo.target->room->remove(tinfo.target);
 -                        room->add(tinfo.target);
 -                    }
--
++                extraE->maxTurn = ENEMY_TURN_2;
++                break;
++            }
+ 
 -                    return STATE_FATAL;
++            case STATE_ATTACK:
++            case STATE_BITE:
++            {
 +                if (!nextState && (hitMask & HIT_MASK)) {
 +                    bite((state == STATE_ATTACK) ? DAMAGE_ATTACK : DAMAGE_BITE, _vec3i(-2, -10, 132), 21);
 +                    nextState = STATE_STOP;
                  }
                  break;
              }
-@@ -1369,44 +1677,91 @@ struct Rex : Enemy
+@@ -1369,44 +1682,91 @@ struct Rex : Enemy
  
          return goalState;
      }
@@ -1073,7 +1082,7 @@ index 4325cac..7818681 100755
          }
      }
  
-@@ -1415,143 +1770,1433 @@ struct Raptor : Enemy
+@@ -1415,143 +1775,1433 @@ struct Raptor : Enemy
          if (health <= 0)
              return goalState;
  
@@ -1314,14 +1323,14 @@ index 4325cac..7818681 100755
 +    {
 +        if (health <= 0)
 +            return goalState;
-+
-+        if (nextState == state)
-+            nextState = STATE_NONE;
  
 -struct Cowboy : Enemy
 -{
 -    Cowboy(Room* room) : Enemy(room, 150, 102, 0, AGGRESSION_LVL_MAX) {}
 -};
++        if (nextState == state)
++            nextState = STATE_NONE;
+ 
 +        if (type == ITEM_RAT_WATER)
 +        {
 +            switch (state)
@@ -1345,6 +1354,10 @@ index 4325cac..7818681 100755
 +            return goalState;
 +        }
  
+-struct MrT : Enemy
+-{
+-    MrT(Room* room) : Enemy(room, 200, 102, 0, AGGRESSION_LVL_MAX) {}
+-};
 +        switch (state)
 +        {
 +            case STATE_STOP:
@@ -1356,10 +1369,6 @@ index 4325cac..7818681 100755
 +                return STATE_RUN;
 +            }
  
--struct MrT : Enemy
--{
--    MrT(Room* room) : Enemy(room, 200, 102, 0, AGGRESSION_LVL_MAX) {}
--};
 +            case STATE_RUN:
 +            {
 +                extraE->maxTurn = ANGLE(6);
@@ -1374,7 +1383,10 @@ index 4325cac..7818681 100755
 +                }
 +                break;
 +            }
-+
+ 
+-struct Natla : Enemy
+-{
+-    Natla(Room* room) : Enemy(room, 400, 204, 0, AGGRESSION_LVL_MAX) {}
 +            case STATE_ATTACK:
 +            case STATE_BITE:
 +            {
@@ -1384,7 +1396,7 @@ index 4325cac..7818681 100755
 +                }
 +                break;
 +            }
- 
++
 +            case STATE_WAIT:
 +            {
 +                if (mood == MOOD_SLEEP || rand_logic() < WAIT_CHANCE)
@@ -1392,10 +1404,7 @@ index 4325cac..7818681 100755
 +                break;
 +            }
 +        }
- 
--struct Natla : Enemy
--{
--    Natla(Room* room) : Enemy(room, 400, 204, 0, AGGRESSION_LVL_MAX) {}
++
 +        return goalState;
 +    }
  };
@@ -1406,8 +1415,6 @@ index 4325cac..7818681 100755
  {
 -    Adam(Room* room) : Enemy(room, 500, 341, 0, AGGRESSION_LVL_MAX) {}
 -
--    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
--    {
 +    enum {
 +        HIT_MASK = 0x00003000,  // head
 +        DIST_BITE = 1500,
@@ -2490,8 +2497,8 @@ index 4325cac..7818681 100755
 +
 +    Adam(Room* room) : Enemy(room, 500, 341, 0, AGGRESSION_LVL_MAX) {}
 +
-+    virtual void hit(int32 damage, const vec3i &point, int32 soundId)
-+    {
+     virtual void hit(int32 damage, const vec3i &point, int32 soundId)
+     {
          Enemy::hit(damage, point, SND_HIT_ADAM);
 +        if (health <= 0)
 +            animSet(level.models[type].animIndex + ANIM_DEATH, true);
@@ -2623,7 +2630,7 @@ index 12627b1..d3b4e95 100755
      // prepare fixed cameras
      memcpy(cameras, level.cameras, level.camerasCount * sizeof(FixedCamera));
 diff --git a/src/fixed/game.h b/src/fixed/game.h
-index f7023f3..e8f2c2b 100755
+index f7023f3..61e5883 100755
 --- a/src/fixed/game.h
 +++ b/src/fixed/game.h
 @@ -14,14 +14,25 @@ EWRAM_DATA LevelID gNextLevel = LVL_MAX;
@@ -2756,7 +2763,15 @@ index f7023f3..e8f2c2b 100755
          if (isCutsceneLevel())
          {
              gCinematicCamera.initCinematic();
-@@ -244,13 +303,18 @@ void startLevel(LevelID id)
+@@ -239,18 +298,26 @@ void startLevel(LevelID id)
+     gameLoadLevel(data);
+ 
+     sndInitSamples();
++    if (gLevelID == LVL_TR1_TITLE) {
++        soundPlay(SND_INV_SHOW, NULL);  // AUDIO-2: the title's ring opened while its sounds were not there yet (gameLoadLevel)
++    }
+     sndPlayTrack(getAmbientTrack());
+ }
  
  void updateItems()
  {
@@ -2777,7 +2792,7 @@ index f7023f3..e8f2c2b 100755
  
      if (isCutsceneLevel())
      {
-@@ -267,6 +331,34 @@ void updateItems()
+@@ -267,6 +334,34 @@ void updateItems()
      }
  }
  
@@ -2812,7 +2827,7 @@ index f7023f3..e8f2c2b 100755
  void gameUpdate(int32 frames)
  {
      PROFILE(CNT_UPDATE);
-@@ -302,14 +394,48 @@ void gameUpdate(int32 frames)
+@@ -302,14 +397,48 @@ void gameUpdate(int32 frames)
              updateItems();
          }
          updateLevel(frames);
@@ -2863,7 +2878,7 @@ index f7023f3..e8f2c2b 100755
              startLevel(gLevelID);
          }
 diff --git a/src/fixed/inventory.h b/src/fixed/inventory.h
-index 4689809..11f2f91 100755
+index 4689809..4b354f5 100755
 --- a/src/fixed/inventory.h
 +++ b/src/fixed/inventory.h
 @@ -204,7 +204,8 @@ struct Inventory
@@ -2996,8 +3011,13 @@ index 4689809..11f2f91 100755
      }
  
      void onSound()
-@@ -948,6 +1020,46 @@ struct Inventory
+@@ -946,8 +1018,51 @@ struct Inventory
+         {
+             gSettings.audio_sfx = opt.value;
              osSaveSettings();
++            if (gLevelID == LVL_TR1_TITLE) {
++                soundPlay(SND_LARA_SETUP, NULL);    // AUDIO-2: effects switched on in the title: the original's sound setup line
++            }
          }
  
 +    #if defined(CD32X_SD) && !defined(CD32X_SDX)
@@ -3043,7 +3063,7 @@ index 4689809..11f2f91 100755
          if ((optionIndex == OPT_ID_MUSIC) && (gSettings.audio_music != opt.value))
          {
              gSettings.audio_music = opt.value;
-@@ -1234,6 +1346,9 @@ struct Inventory
+@@ -1234,6 +1349,9 @@ struct Inventory
  
      void initOptions()
      {
@@ -3053,7 +3073,7 @@ index 4689809..11f2f91 100755
          optionsCount = 0;
          optionIndex = 0;
          optionsWidth = 216;
-@@ -1247,15 +1362,108 @@ struct Inventory
+@@ -1247,15 +1365,108 @@ struct Inventory
              {
                  if (passportPage == PASSPORT_PAGE_LOAD_GAME)
                  {
@@ -3162,7 +3182,7 @@ index 4689809..11f2f91 100755
                  break;
              }
              case SLOT_DETAIL:
-@@ -1263,12 +1471,33 @@ struct Inventory
+@@ -1263,12 +1474,33 @@ struct Inventory
                  OPTION_BAR(STR_OPT_DETAIL_GAMMA, gSettings.video_gamma << 4);
                  OPTION_SWITCH(STR_OPT_DETAIL_FPS, gSettings.video_fps);
                  OPTION_SWITCH(STR_OPT_DETAIL_VSYNC, gSettings.video_vsync);
@@ -3196,7 +3216,7 @@ index 4689809..11f2f91 100755
                  break;
              }
              case SLOT_CONTROLS:
-@@ -1306,6 +1535,19 @@ struct Inventory
+@@ -1306,6 +1538,19 @@ struct Inventory
  
          int32 w = optionsWidth;
          int32 h = optionsHeight;
@@ -3216,7 +3236,7 @@ index 4689809..11f2f91 100755
          int32 y = (FRAME_HEIGHT - h) / 2 - 12;
  
          renderFill((FRAME_WIDTH - w) / 2 + 1, y + 1, w - 2, h - 2, 25, 2);
-@@ -1315,7 +1557,7 @@ struct Inventory
+@@ -1315,7 +1560,7 @@ struct Inventory
          h = 18;
          y += 2;
  
@@ -3225,7 +3245,7 @@ index 4689809..11f2f91 100755
          {
              const Option &opt = options[i];
  
-@@ -1353,6 +1595,11 @@ struct Inventory
+@@ -1353,6 +1598,11 @@ struct Inventory
  
                  case OPT_VALUE:
                  {
@@ -3237,7 +3257,7 @@ index 4689809..11f2f91 100755
                      break;
                  }
  
-@@ -1361,6 +1608,25 @@ struct Inventory
+@@ -1361,6 +1611,25 @@ struct Inventory
                      drawText(0, y + 16, STR[opt.str], TEXT_ALIGN_CENTER);
                      break;
                  }
@@ -7145,7 +7165,7 @@ index 0000000..5274a96
 +}
 +
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
-index 42f1f7e..9d1fa64 100755
+index 42f1f7e..15dac9d 100755
 --- a/src/platform/32x/main.cpp
 +++ b/src/platform/32x/main.cpp
 @@ -1,10 +1,348 @@
@@ -7312,9 +7332,9 @@ index 42f1f7e..9d1fa64 100755
 +
 +static void splashBar(int32 done, int32 total)
 +{
-+#if defined(CD32X_SD) && !defined(CD32X_SDX)
-+    (void)done; (void)total;                       /* SD-2: no loading bar on the PRO (a level is there in a second or two) */
-+    return;
++#ifdef CD32X_SD
++    (void)done; (void)total;                       /* SD-2: no loading bar on the PRO (a level is there in a second or two); */
++    return;                                        /* X5/X7 V5 neither (the owner, 31 Dec 2026: "there shouldnt be any") */
 +#endif
 +    int32 inner = (BAR_X1 - 2) - (BAR_X0 + 2);
 +    int32 fill = (total > 0) ? (inner * done) / total : 0;
@@ -7364,8 +7384,11 @@ index 42f1f7e..9d1fa64 100755
 +    splashBar(done, total);
 +}
 +
++static bool gSplashOn = false;                     /* X5/X7 V5: the picture is shown (sfx.inc scdLoad) */
++
 +static void splashBegin()
 +{
++    gSplashOn = true;
 +    const uint16* gamePal = gGamePalette;
 +    osSetPalette(gSplashPic ? (const uint16*)gSplashPic : (const uint16*)SPLASH_BIN);   /* the picture's own colours */
 +    gGamePalette = gamePal;                        /* ...but remember the game's */
@@ -7380,13 +7403,9 @@ index 42f1f7e..9d1fa64 100755
 +
 +static void splashProgress(int32 done, int32 total)
 +{
-+#if defined(CD32X_SD) && !defined(CD32X_SDX)
++#ifdef CD32X_SD
 +    (void)done; (void)total;                       /* SD-2: ... and no two page swaps a chunk for it */
 +    return;
-+#endif
-+#ifdef CD32X_SDX
-+    if ((done & 7) && done != total)               /* X V2: the bar every 8th chunk - its two page swaps took longer than */
-+        return;                                    /* the chunk (the card gives 32 KB in about 45 ms) */
 +#endif
 +    for (int32 i = 0; i < 2; i++)                  /* bar in both buffers, shown at once */
 +    {
@@ -7398,6 +7417,7 @@ index 42f1f7e..9d1fa64 100755
 +
 +static void splashEnd()
 +{
++    gSplashOn = false;
 +    for (int32 i = 0; i < 2; i++)                  /* nothing of the picture left behind */
 +    {
 +        pageClear();
@@ -8015,7 +8035,7 @@ index 42f1f7e..9d1fa64 100755
  bool osSaveSettings()
  {
      return false;
-@@ -59,17 +899,42 @@ bool osLoadGame()
+@@ -59,17 +899,49 @@ bool osLoadGame()
  {
      return false;
  }
@@ -8028,6 +8048,10 @@ index 42f1f7e..9d1fa64 100755
  
 +#ifdef CD32X_BENCH
 +#include "bench.inc"               /* BENCH-1: emulator measurements only */
++#endif
++
++#ifdef CD32X_SDX
++void scdFlush();                    /* sfx.inc */
 +#endif
 +
  void updateInput()
@@ -8047,6 +8071,9 @@ index 42f1f7e..9d1fa64 100755
 +        MARS_SYS_COMM2 = (uint16)sfxVol;
 +        cdCmd((uint16)(CD_CMD_GET_PAD | (sfx << 8)));
 +    }
++#ifdef CD32X_SDX
++    scdFlush();                                    /* X5/X7 V5: the frame's effects to the Sega CD */
++#endif
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    sndPump(0);                                    /* SD-1 V4: the music stream's next piece (it answers in COMM8:
 +                                                      after the pad was read) */
@@ -8058,7 +8085,7 @@ index 42f1f7e..9d1fa64 100755
      if (mask & SEGA_CTRL_UP)      keys |= IK_UP;
      if (mask & SEGA_CTRL_RIGHT)   keys |= IK_RIGHT;
      if (mask & SEGA_CTRL_DOWN)    keys |= IK_DOWN;
-@@ -89,16 +954,534 @@ const void* osLoadScreen(LevelID id)
+@@ -89,16 +961,541 @@ const void* osLoadScreen(LevelID id)
      return TITLE_SCR;
  }
  
@@ -8108,8 +8135,15 @@ index 42f1f7e..9d1fa64 100755
 +    return rate >= 4000 && rate <= 11025 && (rn & 0xFFFF) == *(volatile const uint16*)(lvl + 30);
 +}
 +
++#ifdef CD32X_SDX
++void scdLoad(int32 file);                          /* sfx.inc: a level's sounds to the Sega CD */
++#endif
++
 +static void sfxLoad(int32 id)                      /* the level's sound effects, if not there */
 +{
++#ifdef CD32X_SDX
++    scdLoad(id);                                   /* X5/X7 V5: under the loading picture */
++#endif
 +    if (gSfxLevel == id)
 +        return;
 +    if (sfxLevelHasBank(id))                       /* SFX-4: the PWM plays them all */
@@ -8499,9 +8533,8 @@ index 42f1f7e..9d1fa64 100755
 +    }
 +}
 +
- const void* osLoadLevel(LevelID id)
- {
--    return (void*)LEVEL1_PKD; // TODO
++const void* osLoadLevel(LevelID id)
++{
 +    /* the title "level" has always been Level 1 on the 32X (TITLE.PKD was never used);
 +       UB-1: Unfinished Business when the disc has it */
 +    if (id == LVL_TR1_TITLE || id > LVL_TR1_END2 || (id > LVL_TR1_10C && !osUbOnDisc()))
@@ -8569,16 +8602,17 @@ index 42f1f7e..9d1fa64 100755
 +    splashEnd();                                   /* OL-3: screen cleared, game palette back */
 +
 +    return (const void*)CD_LEVEL_CART;
- }
++}
 +#else
-+const void* osLoadLevel(LevelID id)
-+{
+ const void* osLoadLevel(LevelID id)
+ {
+-    return (void*)LEVEL1_PKD; // TODO
 +    switch (id)
 +    {
 +        case LVL_TR1_2: return (void*)LEVEL2_PKD;
 +        default:        return (void*)LEVEL1_PKD;
 +    }
-+}
+ }
 +#endif
  
  uint16 pageIndex = 0;
@@ -8594,7 +8628,7 @@ index 42f1f7e..9d1fa64 100755
  }
  
  void pageFlip()
-@@ -107,10 +1490,126 @@ void pageFlip()
+@@ -107,10 +1504,126 @@ void pageFlip()
      MARS_VDP_FBCTL = pageIndex;
  }
  
@@ -8721,7 +8755,7 @@ index 42f1f7e..9d1fa64 100755
  
  extern "C" void pri_vbi_handler()
  {
-@@ -136,20 +1635,77 @@ extern "C" void secondary()
+@@ -136,20 +1649,77 @@ extern "C" void secondary()
  
      SH2_DMA_VCR1 = 66;  // set exception vector for DMA channel 1
      SH2_INT_IPRA = (SH2_INT_IPRA & 0xF0FF) | 0x0400;    // set DMA INT to priority 4
@@ -8799,7 +8833,7 @@ index 42f1f7e..9d1fa64 100755
          }
  
          MARS_SYS_COMM4 = 0;
-@@ -160,8 +1716,15 @@ extern "C" void sec_dma1_handler()
+@@ -160,8 +1730,15 @@ extern "C" void sec_dma1_handler()
  {
      SH2_DMA_CHCR1; // read TE
      SH2_DMA_CHCR1 = 0; // clear TE
@@ -8815,7 +8849,7 @@ index 42f1f7e..9d1fa64 100755
  int main()
  {
      while ((MARS_SYS_INTMSK & MARS_SH2_ACCESS_VDP) == 0);
-@@ -194,23 +1757,86 @@ int main()
+@@ -194,23 +1771,86 @@ int main()
      SH2_WDT_WTCSR_TCNT = 0xA53E;
  
      MARS_SYS_COMM4 = 0;
@@ -8902,7 +8936,7 @@ index 42f1f7e..9d1fa64 100755
          }
  
          if (vsyncRate == 50)
-@@ -221,12 +1847,58 @@ int main()
+@@ -221,12 +1861,58 @@ int main()
          frame >>= 1;
  
          int32 delta = frame - lastFrame;
@@ -8961,7 +8995,7 @@ index 42f1f7e..9d1fa64 100755
          updateInput();
  
          gameUpdate(delta);
-@@ -236,6 +1908,8 @@ int main()
+@@ -236,6 +1922,8 @@ int main()
          gameRender();
  
          pageFlip();
@@ -10495,10 +10529,10 @@ index 0000000..c142abe
 +#endif // CD32X
 diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
 new file mode 100755
-index 0000000..d647ccc
+index 0000000..a677d97
 --- /dev/null
 +++ b/src/platform/32x/sfx.inc
-@@ -0,0 +1,538 @@
+@@ -0,0 +1,688 @@
 +/* ---------------------------------------------------------------------------------------
 + * SFX-2: every sound effect of the level through the 32X PWM (included by main.cpp after
 + *   fmv.inc, CD32X build only).
@@ -10767,6 +10801,17 @@ index 0000000..d647ccc
 +}
 +
 +/* ----------------------------------------------------------------------------- the master */
++#ifdef CD32X_SD
++/* whose .SFX / .PCM file goes with the level file that is in use, as osLoadLevel picks it: the title has always run on Caves'
++   (until V13 the PRO played the title's menus from TITLE.SFX, which has other sounds under those numbers: silence) */
++static int32 sfxFileLevel()
++{
++    int32 id = int32(gLevelID);
++    if (id == LVL_TR1_TITLE || id > LVL_TR1_END2 || (id > LVL_TR1_10C && !osUbOnDisc()))
++        id = LVL_TR1_1;
++    return id;
++}
++#endif
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +/* ---------------------------------------------------------------------------------------
 + * V6 (the owner, 27 Dec 2026: "Yes go on improving the effects"): on the Mega EverDrive PRO the effects play through
@@ -10913,12 +10958,13 @@ index 0000000..d647ccc
 +    if (n > 128 || !fxThere())
 +        return false;
 +    fxStopAll();
-+    if (gFxLevel != int32(gLevelID))
++    const int32 file = sfxFileLevel();
++    if (gFxLevel != file)
 +    {
 +        gFxLevel = -1;                                  /* (the MCU's copy owns the chip: no voice plays meanwhile) */
-+        if (cdLoadToCart(uint16(400 + int32(gLevelID))) <= 0)
++        if (cdLoadToCart(uint16(400 + file)) <= 0)
 +            return false;                               /* no .SFX file on the card */
-+        gFxLevel = int32(gLevelID);
++        gFxLevel = file;
 +    }
 +    for (int32 i = 0; i < 128; i++)
 +        gFxBase[i] = 0;
@@ -10936,8 +10982,125 @@ index 0000000..d647ccc
 +    return true;
 +}
 +#endif
++#ifdef CD32X_SDX
++/* ---------------------------------------------------------------------------------------
++ * X5/X7 V5 (the owner, 31 Dec 2026: "X5 and X7 < use the SegaCD for sound effect and cdda"): the effects play on the Sega
++ *   CD's PCM chip, 8 voices, at 9 to 22 kHz where the PWM bank has 6 to 8 - and the slave mixes nothing.
++ *   <LEVEL>.PCM from the card's folder PCM\ (tools/ol_sfx_scd.py) goes to the Sega CD when the level comes: file 400 + the
++ *   level's number, 32 KB a command 85.  A sound is a request of 32 bits as the mixer's (sfxPush), sent with the pad: two a
++ *   command 86 (sd/ol_sd.c, sd/ol_scd.s).  No Sega CD, or no .PCM file: the PWM mixer plays as before.
++ * --------------------------------------------------------------------------------------- */
++#define CD_CMD_SCD_CHUNK    85
++#define CD_CMD_SCD_FX       86
++#define SCD_QUEUE           24
++#define SCD_LOOPS           8
++static int32  gScdOn = 0;
++static int32  gScdLevel = -1;                   /* whose sounds the Sega CD has */
++static uint32 gScdQ[SCD_QUEUE];
++static int32  gScdN = 0;
++static struct { int16 index, vol, pitch, age; } gScdLoop[SCD_LOOPS];    /* what was sent last; index -1: none */
++
++static void scdPush(uint32 r)
++{
++    if (gScdN < SCD_QUEUE) gScdQ[gScdN++] = r;
++}
++
++void scdFlush()
++{
++    for (int32 i = 0; i < gScdN; i += 2)
++    {
++        uint32 a = gScdQ[i], n = (i + 1 < gScdN) ? 2 : 1;
++        MARS_SYS_COMM2 = (uint16)(a >> 16);
++        CD_COMM12_16 = (uint16)a;
++        CD_COMM8_32 = (n == 2) ? gScdQ[i + 1] : 0;
++        cdCmd((uint16)(CD_CMD_SCD_FX | (n << 8)));
++    }
++    gScdN = 0;
++}
++
++static void scdForget()
++{
++    for (int32 i = 0; i < SCD_LOOPS; i++) gScdLoop[i].index = -1;
++}
++
++static void scdStopAll()                        /* now: after it the pad may not be asked for a while */
++{
++    gScdN = 0;
++    scdForget();
++    scdPush(SFX_OP_STOPALL << 30);
++    scdFlush();
++}
++
++static void scdPlay(int32 index, int32 volume, int32 pitch, int32 mode)
++{
++    scdPush((SFX_OP_PLAY << 30) | (uint32(mode & 3) << 28) | (uint32(pitch) << 16) | (uint32(volume) << 8) | uint32(index));
++}
++
++/* a loop runs in the Sega CD by itself: told when its volume changes, and now and then (a louder sound may have taken its voice) */
++static void scdLoop(int32 index, int32 volume, int32 pitch)
++{
++    int32 k = -1;
++    for (int32 i = 0; i < SCD_LOOPS; i++)
++    {
++        if (gScdLoop[i].index == index) { k = i; break; }
++        if (gScdLoop[i].index < 0 && k < 0) k = i;
++    }
++    if (k < 0 || index < 0 || index > 127 || volume <= 0)
++        return;
++    if (volume > 64) volume = 64;
++    if (gScdLoop[k].index == index && gScdLoop[k].vol == volume && gScdLoop[k].pitch == pitch && ++gScdLoop[k].age < 8)
++        return;
++    gScdLoop[k].index = int16(index); gScdLoop[k].vol = int16(volume); gScdLoop[k].pitch = int16(pitch); gScdLoop[k].age = 0;
++    scdPlay(index, volume, pitch, LOOP);
++}
++
++static void scdStopSample(int32 index)
++{
++    for (int32 i = 0; i < SCD_LOOPS; i++)
++        if (gScdLoop[i].index == index) gScdLoop[i].index = -1;
++    scdPush((SFX_OP_STOP << 30) | uint32(index));
++}
++
++void scdLoad(int32 file)                        /* main.cpp sfxLoad, with every level load */
++{
++    if (gScdLevel == file)
++        return;
++    gScdLevel = -1;
++    MARS_SYS_COMM2 = (uint16)(400 + file);
++    cdCmd(CD_CMD_OPEN_FILE);
++    int32 len = (MARS_SYS_COMM0 == 0) ? int32(CD_COMM8_32) : 0;
++    if (len <= 0)
++        return;
++    int32 chunks = (len + 32767) >> 15;
++    bool own = false;                           /* the level was in the cart still: a loading picture for the sounds */
++    for (int32 c = 0; c < chunks; c++)
++    {
++        MARS_SYS_COMM2 = (uint16)c;
++        CD_COMM12_16 = 1;
++        cdCmdSafe(CD_CMD_SCD_CHUNK);
++        if (MARS_SYS_COMM0 != 0 || CD_COMM12_16 != 0)
++            break;                              /* no Sega CD: at the first one */
++        if (!gSplashOn) { own = true; gSplashPic = NULL; splashBegin(); }
++        splashProgress(c + 1, chunks);
++        if (c + 1 == chunks) gScdLevel = file;
++    }
++    if (own)
++        splashEnd();
++}
++
++static bool scdStart()
++{
++    gScdOn = (gScdLevel == sfxFileLevel()) ? 1 : 0;
++    if (gScdOn)
++        scdStopAll();
++    return gScdOn != 0;
++}
++#endif
 +void sfxBankStop()                              /* before a level load or a movie */
 +{
++#ifdef CD32X_SDX
++    if (gScdOn) { scdStopAll(); gScdOn = 0; }
++#endif
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (gFxOn) { fxStopAll(); gFxOn = 0; }
 +#endif
@@ -10970,6 +11133,10 @@ index 0000000..d647ccc
 +    if (fxStart(bank, SFX_THROUGH(o), n, rate))     /* V6: the sound core's voices - the PWM mixer stays off */
 +        return;
 +#endif
++#ifdef CD32X_SDX
++    if (n <= 128 && scdStart())                     /* X5/X7 V5: the Sega CD's PCM chip - the PWM mixer stays off */
++        return;
++#endif
 +    SFX_SHARED(gSfxData) = bank;
 +    SFX_SHARED(gSfxOffsets) = SFX_THROUGH(o);
 +    SFX_SHARED(gSfxCount) = n;
@@ -11000,12 +11167,20 @@ index 0000000..d647ccc
 +    if (gFxOn)
 +        return fxPlay(index, volume, pitch, mode);
 +#endif
++#ifdef CD32X_SDX
++    if (!gSfxOn && !gScdOn)
++        return false;
++#else
 +    if (!gSfxOn)
 +        return false;
++#endif
 +    if (index < 0 || index > 255 || volume <= 0)
 +        return true;
 +    if (volume > 64) volume = 64;
 +    if (pitch < 1) pitch = 1; else if (pitch > 255) pitch = 255;
++#ifdef CD32X_SDX
++    if (gScdOn) { scdPlay(index, volume, pitch, mode); return true; }
++#endif
 +    sfxPush((SFX_OP_PLAY << 30) | (uint32(mode & 3) << 28) | (uint32(pitch) << 16) |
 +            (uint32(volume) << 8) | uint32(index));
 +    return true;
@@ -11016,6 +11191,9 @@ index 0000000..d647ccc
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (gFxOn) { fxLoop(index, volume, pitch); return; }
 +#endif
++#ifdef CD32X_SDX
++    if (gScdOn) { scdLoop(index, volume, pitch); return; }
++#endif
 +    if (gSfxOn)
 +        sfxPlay(index, volume, pitch, LOOP);
 +}
@@ -11025,6 +11203,9 @@ index 0000000..d647ccc
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (gFxOn) { fxStopSample(index); return; }
 +#endif
++#ifdef CD32X_SDX
++    if (gScdOn) { scdStopSample(index); return; }
++#endif
 +    if (gSfxOn && index >= 0 && index <= 255)
 +        sfxPush((SFX_OP_STOP << 30) | uint32(index));
 +}
@@ -11033,6 +11214,9 @@ index 0000000..d647ccc
 +{
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (gFxOn) { fxStopAll(); return; }
++#endif
++#ifdef CD32X_SDX
++    if (gScdOn) { scdStopAll(); return; }
 +#endif
 +    if (gSfxOn)
 +        sfxPush(SFX_OP_STOPALL << 30);
@@ -11691,6 +11875,38 @@ index b36fe66..7cda85c 100755
  
  all: $(TARGET).bin
  
+diff --git a/src/platform/32x/src-md/cd.s b/src/platform/32x/src-md/cd.s
+index ecf0c0e..d350945 100755
+--- a/src/platform/32x/src-md/cd.s
++++ b/src/platform/32x/src-md/cd.s
+@@ -67,6 +67,16 @@ WaitCmd:
+         beq     PauseResume
+         cmpi.b  #'C,0x800E.w
+         beq     CheckDisc
++.ifdef OLSDX
++        cmpi.b  #'X,0x800E.w            /* the effects on the PCM chip (ol_scd.s) */
++        beq     ScdPlay
++        cmpi.b  #'W,0x800E.w
++        beq     ScdGive
++        cmpi.b  #'L,0x800E.w
++        beq     ScdCopy
++        cmpi.b  #'G,0x800E.w
++        beq     ScdGo
++.endif
+         move.b  #'E,0x800F.w            /* sub comm port = ERROR */
+ WaitAck:
+         tst.b   0x800E.w
+@@ -179,5 +189,10 @@ track_number:
+         .word   0
+ 
+ 
++.ifdef OLSDX
++        .include "ol_scd.s"
++        .align  2
++.endif
++
+         .global Sub_End
+ Sub_End:
 diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
 index 491799c..ad8b2f3 100755
 --- a/src/platform/32x/src-md/crt0.s

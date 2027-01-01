@@ -1,8 +1,8 @@
 #!/bin/bash
 # OpenLara32X_SDFX - the game from the Mega EverDrive PRO's SD card, no Sega CD and no boot stack:
 #   VERSION=V1 bash build_sd.sh        -> sd_out/OpenLara32X_SDFX/  (copy that folder to the root of the SD card)
-#   SDCART=X5 VERSION=V3 bash build_sd.sh -> sd_out_x5/OpenLara32X_SDFX_X5/  for the Mega EverDrive X5
-#   SDCART=X7 VERSION=V3 bash build_sd.sh -> sd_out_x7/OpenLara32X_SDFX_X7/  for the Mega EverDrive X7
+#   SDCART=X5 VERSION=V5 bash build_sd.sh -> sd_out_x5/OpenLara32X_SDFX_X5/  for the Mega EverDrive X5
+#   SDCART=X7 VERSION=V5 bash build_sd.sh -> sd_out_x7/OpenLara32X_SDFX_X7/  for the Mega EverDrive X7
 #                                         the card by SPI (sd/ol_x7.h), the music as CD audio from a Sega CD with the music
 #                                         disc in it (tools/make_music_cd.py; the OpenLara CD32X disc does too); no sound
 #                                         core, no MUSnn.BIN.  The two are one program (4 MB of the cart is all it uses);
@@ -30,7 +30,7 @@ if ! grep -q "SD-1" "$ENGINE/main.cpp"; then
   echo "==> applying openlara-sd.patch to OpenLara-src (SD-1; since V13 with AUDIO-1, the sounds that were missing, which the CD build gets too)"
   ( cd "$HERE/OpenLara-src" && patch -p1 < "$HERE/openlara-sd.patch" > /dev/null ) || { echo "*** openlara-sd.patch did not apply"; exit 1; }
 fi
-cp "$HERE/sd/ol_sd.c" "$HERE/sd/ol_x7.h" "$ENGINE/src-md/"; cp "$HERE/sd/sdfx.h" "$ENGINE/sdfx.h"
+cp "$HERE/sd/ol_sd.c" "$HERE/sd/ol_x7.h" "$HERE/sd/ol_scd.s" "$ENGINE/src-md/"; cp "$HERE/sd/sdfx.h" "$ENGINE/sdfx.h"
 # (the PRO: the sound core is kit 4 - fpga/doomsfx4, built with Quartus by fpga/doomsfx4/quartus/build_doomsfx.bat, which
 #  puts mega-pro.rbf at RBF.  Without it the folder is made all the same: the game then runs with no music)
 mkdir -p "$OUT"
@@ -70,6 +70,8 @@ SZ=$(stat -c %s "$OUT/LEVEL1.PKD"); [ "$SZ" -le 1572864 ] || { echo "*** LEVEL1.
 echo "    $(ls "$OUT"/*.PKD | wc -l) levels"
 # V6: on the PRO the effects play through the sound core's voices - each level's sounds as the core's bank, <LEVEL>.SFX
 rm -f "$OUT"/*.SFX
+rm -f "$OUT"/*.PCM
+if [ "$SDCART" = X ]; then echo "==> effects for the Sega CD's PCM chip"; python3 "$HERE/tools/ol_sfx_scd.py" "$T" "$OUT"; fi
 if [ "$SDCART" != X ]; then echo "==> effects for the sound core"; python3 "$HERE/tools/ol_sfx_fx.py" "$T" "$OUT" | tail -${SFXLINES:-30}; fi
 echo "==> pictures"; python3 "$HERE/tools/make_ol_pictures.py" "${PS1PICS:-$HERE/pictures}" "$HERE/gba/packer/TR1_PC/DATA" "${UBPICS:-$HERE/pictures}" "$T" > /dev/null; cp "$T"/IMAGE[0-9]*.RAW "$OUT/" 2>/dev/null || true
 echo "    $(ls "$OUT"/IMAGE*.RAW 2>/dev/null | wc -l) pictures"
@@ -83,8 +85,8 @@ rm -f "$OUT"/*.cue
 # V8: the PRO's card folder in folders by extension (ol_sd.c d_pkd...): PKD, SFX, ROQ, RAW, and MUS for MUSnn.BIN; the
 # .32x, mega-pro.rbf and OPENLARA.SAV beside them.  X V2: the X series the same, without SFX and MUS.
 if [ "$SDCART" = X ]; then
-  for d in PKD ROQ RAW; do rm -rf "$OUT/$d"; mkdir -p "$OUT/$d"; done
-  mv "$OUT"/*.PKD "$OUT/PKD/"; mv "$OUT"/*.ROQ "$OUT/ROQ/" 2>/dev/null || true; mv "$OUT"/IMAGE*.RAW "$OUT/RAW/" 2>/dev/null || true
+  for d in PKD PCM ROQ RAW; do rm -rf "$OUT/$d"; mkdir -p "$OUT/$d"; done
+  mv "$OUT"/*.PKD "$OUT/PKD/"; mv "$OUT"/*.PCM "$OUT/PCM/"; mv "$OUT"/*.ROQ "$OUT/ROQ/" 2>/dev/null || true; mv "$OUT"/IMAGE*.RAW "$OUT/RAW/" 2>/dev/null || true
 else
   for d in LEVELS MOVIES PICS MUSIC levels movies pics mus PKD SFX ROQ RAW MUS; do rm -rf "$OUT/$d"; done; mkdir -p "$OUT/PKD" "$OUT/SFX" "$OUT/ROQ" "$OUT/RAW" "$OUT/MUS"
   mv "$OUT"/*.PKD "$OUT/PKD/"; mv "$OUT"/*.SFX "$OUT/SFX/" 2>/dev/null || true
@@ -104,7 +106,7 @@ cp "$HERE/sd/CREDITS.TXT" "$OUT/CREDITS.TXT"      # (V9: who made what, for the 
 # name, and sd/sdfolder/'s note in each folder
 PR="$HERE/PLAYERS_README.md"; [ "$SDCART" = X ] && PR="$HERE/PLAYERS_README_X.md"
 [ -f "$PR" ] && sed -e "s/@VERSION@/$VERSION/" -e "s/@ROM@/$RNAME.32x/g" -e "s/@CART@/$XN/g" "$PR" > "$OUT/PLAYERS_README.md"
-for d in PKD SFX ROQ RAW MUS MUM MUL; do [ -d "$OUT/$d" ] && sed "1s/OpenLara32X_SDFX/$FOLDER/" "$HERE/sd/sdfolder/$d/README.TXT" > "$OUT/$d/README.TXT"; done
+for d in PKD PCM SFX ROQ RAW MUS MUM MUL; do [ -d "$OUT/$d" ] && sed "1s/OpenLara32X_SDFX/$FOLDER/" "$HERE/sd/sdfolder/$d/README.TXT" > "$OUT/$d/README.TXT"; done
 if [ "$SDCART" = X ]; then python3 - "$OUT/ROQ/README.TXT" <<'PY'
 import sys,re                                     # (the X series passes over a missing movie with no yellow screen)
 p=sys.argv[1]; t=open(p,newline='').read(); open(p,'w',newline='').write(re.sub(r'skipped \(the screen is\s+yellow for a second; no flash for CORE\)','skipped',t))

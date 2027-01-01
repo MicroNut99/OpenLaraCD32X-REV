@@ -8,8 +8,8 @@ the game runs. Built on the findings of SDCard-DeepStorage (`medpro/`, `doom32xs
 
 ```
 VERSION=V1 bash build_sd.sh             ->  sd_out/OpenLara32X_SDFX/      the Mega EverDrive PRO
-SDCART=X5 VERSION=V4 bash build_sd.sh   ->  sd_out_x5/OpenLara32X_SDFX_X5/  the Mega EverDrive X5 (below)
-SDCART=X7 VERSION=V4 bash build_sd.sh   ->  sd_out_x7/OpenLara32X_SDFX_X7/  the Mega EverDrive X7
+SDCART=X5 VERSION=V5 bash build_sd.sh   ->  sd_out_x5/OpenLara32X_SDFX_X5/  the Mega EverDrive X5 (below)
+SDCART=X7 VERSION=V5 bash build_sd.sh   ->  sd_out_x7/OpenLara32X_SDFX_X7/  the Mega EverDrive X7
 ```
 Copy the folder to the card's root.
 
@@ -58,6 +58,34 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
 
+## The X series' effects on the Sega CD, and the sounds the PC game never plays (V14, X5 V5, X7 V5; AUDIO-2, 31 Dec 2026)
+
+The owner: "X5 and X7 < use the SegaCD for sound effect and cdda", "Sounds the original PC game never plays, < add all the audio", and
+of the loading bars: "there shouldnt be any".
+
+**The Sega CD's PCM chip (X5, X7).** `tools/ol_sfx_scd.py` makes `<LEVEL>.PCM` (the card's folder `PCM/`), 704 KB at most, one rate for a level -
+the highest that fits: 8,916 Hz (The Great Pyramid) to 22,045 (Lara's Home), 10,500 to 14,000 in most, where the 32X's banks have 6,000 to 8,000. The 68000 reads it
+from the card into the Word RAM, 32 KB a command (85), and the Sub-CPU copies the first 448 KB into its program memory from 0x10000 on; the
+last 256 KB stay in the Word RAM, which for the Sub-CPU follows at 0x80000. Command 86 carries one or two 32-bit requests, the same words the 32X's
+mixer takes. `sd/ol_scd.s`, in the small Sub-CPU program that plays the CD (`cd.s`): 8 voices, each with 8 KB of the chip's memory as a ring, kept
+2 KB ahead by the timer's interrupt every 7.8 ms; loops go round in the ring by themselves. The slave SH2 mixes nothing then. No Sega
+CD, or no `.PCM` file: the 32X's mixer as before. Commands 85 and 86 are this program's own, not the CD32X stack's.
+- The loudness: matched in ares to the 32X mixer's, which was set on the console beside the disc's music (the samples x 1.35, the chip's envelope at 255).
+  **How the chip sits beside CD audio on the console is not known yet.**
+- The sounds load with the level, under its picture. Coming back to the title with Caves still in the cart shows the picture while they load.
+
+**Never played by the PC game** (`tools/ol_sfx_add.py` `EDITS`, 55 animation commands; which ones are silent, and most of the frames, from TRX's fixes):
+the death cries of Larson, Pierre and Natla (158-160); the puma's, the skater's and the crocodile's, which sit on a death's first frame, never played;
+doors without a sound in Vilcabamba, Qualopec, the Sanctuary, Atlantis and the Stronghold, trapdoors in Natla's Mines, Atlantis and The Great Pyramid (161 and 162, from Vilcabamba's file); the last
+push of the Mines' blocks. Without a model to follow: the bear's feet (12), two a stride, and Qualopec's rolling blocks (63). In
+the engine: Larson's own ricochet (78), and Lara's line from the sound setup (205), when SFX is switched on in the title.
+
+**The PRO's title was silent since V6**: the title runs on Caves' level file, and its effects came from `TITLE.SFX`, which has other sounds under those numbers.
+It uses `LEVEL1.SFX` now. **The loading bars** are gone from the X series (the PRO has had none since V2).
+
+**Measured, in ares**: the test build of V13 with the new animations played, in 9 levels; X5 with the music disc (test tones: the title's and the Caves' track with the
+effects over them), without a Sega CD (the 32X's mixer); the PRO with and without the disc. No trap. **Not on a console yet.**
+
 ## Every sound of the original (V13, X5 V4, X7 V4; AUDIO-1, 31 Dec 2026)
 
 The owner: "I want ALL of the missing audio added. Nothing should be missing". Every level file of the original (20 levels, 4 cut-scenes,
@@ -95,8 +123,6 @@ on the PRO and two on the X5: each sound above was asked for and played, no trap
 in the same place as V12. **Not on a console yet.**
 
 Your own build needs the hum's sample: `python3 tools/ol_sfx_add.py --wav <LEVEL2.PHD> gba/packer/out32x/UNDERWATER.WAV`.
-
-Left as the original has it: the doors, switches and blocks that are silent in the PC game.
 
 ## The music from the disc again, beside the SD card's (V12, 29 Dec 2026)
 
@@ -350,7 +376,7 @@ owner's X5, 29 Dec 2026).
 | A level | about 2 s | about 3.5 s in ares |
 | Movies | all, streamed | all, streamed (X V2) |
 | Music | the sound core | **CD audio from a Sega CD** (Mode 1: the engine's own `InitCD` and `cd.s`), disc track N = game track N. No Sega CD or no disc: no music |
-| Effects | the sound core's voices | the 32X's PWM mixer (the CD version's) |
+| Effects | the sound core's voices | the Sega CD's PCM chip (V5); without a Sega CD the 32X's PWM mixer |
 | Saves | `OPENLARA.SAV` through the MCU | `OPENLARA.SAV`'s own sectors: read when asked, written in place - only a sector that changed, then read back. The file must carry its mark at 0xF000 (`tools/ol_sd_rom.py --sav`), or nothing is written |
 | Header | `J6`, no save RAM entry | `J6CM` and the 32 KB save RAM entry, as the probes that ran on the X7 and the X5 |
 | CTRL0 | 0x8000 / 0xA000 | 0xC000 / 0xE000 (the X bit) |

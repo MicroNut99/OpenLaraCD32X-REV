@@ -1,5 +1,5 @@
 diff --git a/src/fixed/common.h b/src/fixed/common.h
-index 5992438..7c2a45d 100755
+index 5992438..aac74ab 100755
 --- a/src/fixed/common.h
 +++ b/src/fixed/common.h
 @@ -1769,6 +1769,8 @@ struct Settings
@@ -51,7 +51,7 @@ index 5992438..7c2a45d 100755
  
      SND_SWORD           = 103,
      SND_EXPLOSION       = 104,
-@@ -1967,8 +1970,14 @@ enum SoundID
+@@ -1967,9 +1970,18 @@ enum SoundID
      SND_FLAME           = 150,
      SND_DART            = 151,
          
@@ -64,9 +64,13 @@ index 5992438..7c2a45d 100755
      SND_MUTANT_DEATH    = 171,
 +    SND_CHAIN_BLOCK     = 172,      // AUDIO-1
      SND_SECRET          = 173,
++    SND_LARA_SETUP      = 205,      // AUDIO-2: in the title only: the original's sound setup
++
++    SND_LARSON_RICOCHET = 78,       // AUDIO-2
  
      SND_HELICOPTER      = 297,
-@@ -2932,6 +2941,9 @@ bool sndTrackIsPlaying();
+ 
+@@ -2932,6 +2944,9 @@ bool sndTrackIsPlaying();
  void sndStopTrack();
  void sndStopSample(int32 index);
  void sndStop();
@@ -101,10 +105,10 @@ index f65c490..5acb155 100755
  
  #ifdef PROFILING
 diff --git a/src/fixed/enemy.h b/src/fixed/enemy.h
-index 777627f..7818681 100755
+index 777627f..0f1ce3d 100755
 --- a/src/fixed/enemy.h
 +++ b/src/fixed/enemy.h
-@@ -462,9 +462,26 @@ struct Enemy : ItemObj
+@@ -462,9 +462,31 @@ struct Enemy : ItemObj
              p.y -= 512;
              fxBlood(p, 0, 0);
              tinfo.target->hit(damage, p, 0);
@@ -114,7 +118,12 @@ index 777627f..7818681 100755
 +            p.x += (rand_draw() - 0x4000) >> 6;
 +            p.z += (rand_draw() - 0x4000) >> 6;
 +            p.y = tinfo.target->roomFloor;
-+            fxRicochet(tinfo.target->room, p, true);
++            if (type == ITEM_LARSON && int16(level.soundMap[SND_LARSON_RICOCHET]) >= 0) {
++                fxRicochet(tinfo.target->room, p, false);       // AUDIO-2: his gun's own, which the PC game never plays
++                soundPlay(SND_LARSON_RICOCHET, &p);
++            } else {
++                fxRicochet(tinfo.target->room, p, true);
++            }
          }
      }
  
@@ -131,7 +140,7 @@ index 777627f..7818681 100755
      // OBJECTS-1: a visible projectile (the TR1 missiles: mutant shards, centaur bombs, Natla's
      // bolts) that flies at Lara and can be dodged; the instant shot if the level has no model
      void fire(ItemType missile, int32 damage, int32 maxDist)
-@@ -537,6 +554,11 @@ struct Enemy : ItemObj
+@@ -537,6 +559,11 @@ struct Enemy : ItemObj
  
          int32 h = pos.y - roomFloor; 
          bool badPos = (h > extraE->nav.stepHeight) || (h < extraE->nav.dropHeight);
@@ -143,7 +152,7 @@ index 777627f..7818681 100755
  
          if (!badPos)
          {
-@@ -674,6 +696,10 @@ struct Enemy : ItemObj
+@@ -674,6 +701,10 @@ struct Enemy : ItemObj
              }
          } else {
              gSaveGame.kills++;
@@ -154,7 +163,7 @@ index 777627f..7818681 100755
          #ifdef HIDE_CORPSES
              corpseTimer = HIDE_CORPSES;
          #endif
-@@ -714,8 +740,11 @@ struct Enemy : ItemObj
+@@ -714,8 +745,11 @@ struct Enemy : ItemObj
          }
  
      #ifdef HIDE_CORPSES
@@ -167,7 +176,7 @@ index 777627f..7818681 100755
              deactivate();
              flags &= ~ITEM_FLAG_STATUS;
              flags |= ITEM_FLAG_STATUS_INVISIBLE;
-@@ -746,6 +775,7 @@ struct Enemy : ItemObj
+@@ -746,6 +780,7 @@ struct Enemy : ItemObj
  
          if ((flags & ITEM_FLAG_STATUS) == ITEM_FLAG_STATUS_INACTIVE)
          {
@@ -175,7 +184,7 @@ index 777627f..7818681 100755
              flags &= ~ITEM_FLAG_COLLISION;
              health = NOT_ENEMY;
              disable();
-@@ -760,6 +790,15 @@ struct Enemy : ItemObj
+@@ -760,6 +795,15 @@ struct Enemy : ItemObj
          return goalState;
      }
  
@@ -191,7 +200,7 @@ index 777627f..7818681 100755
      virtual bool keepHeight()       // CLIMB-1: true while an animation carries the enemy up
      {
          return false;
-@@ -2801,6 +2840,9 @@ struct Skater : Human
+@@ -2801,6 +2845,9 @@ struct Skater : Human
          if (health <= 0)
              return goalState;
  
@@ -201,7 +210,7 @@ index 777627f..7818681 100755
          switch (state)
          {
              case SK_STOP:
-@@ -2936,6 +2978,7 @@ struct Natla : Human
+@@ -2936,6 +2983,7 @@ struct Natla : Human
                  }
                  if (state == N_FAINT && rand_logic() < WAKE_CHANCE) {
                      health = HALF_HEALTH;
@@ -209,7 +218,7 @@ index 777627f..7818681 100755
                      return N_STAND;
                  }
                  return state == N_FAINT ? N_FAINT : goalState;
-@@ -2962,7 +3005,10 @@ struct Natla : Human
+@@ -2962,7 +3010,10 @@ struct Natla : Human
                  case N_FLY:
                  {
                      if (canShot && rand_logic() < 0x0400)      // about one bolt a second
@@ -220,7 +229,7 @@ index 777627f..7818681 100755
                      if (!flying && pos.y >= roomFloor - 128)
                          return N_STOP;
                      break;
-@@ -3000,7 +3046,10 @@ struct Natla : Human
+@@ -3000,7 +3051,10 @@ struct Natla : Human
                  if (state == N_RUN)
                      tinfo.tilt = tinfo.turn;
                  if (canShot && rand_logic() < 0x0600)      // about every 2/3 s
@@ -232,7 +241,7 @@ index 777627f..7818681 100755
              }
  
 diff --git a/src/fixed/game.h b/src/fixed/game.h
-index acc5fb6..e8f2c2b 100755
+index acc5fb6..61e5883 100755
 --- a/src/fixed/game.h
 +++ b/src/fixed/game.h
 @@ -14,11 +14,14 @@ EWRAM_DATA LevelID gNextLevel = LVL_MAX;
@@ -267,7 +276,17 @@ index acc5fb6..e8f2c2b 100755
      gCameraBounce = 0;
  
      readLevel((uint8*)data);
-@@ -325,6 +331,34 @@ void updateItems()
+@@ -292,6 +298,9 @@ void startLevel(LevelID id)
+     gameLoadLevel(data);
+ 
+     sndInitSamples();
++    if (gLevelID == LVL_TR1_TITLE) {
++        soundPlay(SND_INV_SHOW, NULL);  // AUDIO-2: the title's ring opened while its sounds were not there yet (gameLoadLevel)
++    }
+     sndPlayTrack(getAmbientTrack());
+ }
+ 
+@@ -325,6 +334,34 @@ void updateItems()
      }
  }
  
@@ -302,7 +321,7 @@ index acc5fb6..e8f2c2b 100755
  void gameUpdate(int32 frames)
  {
      PROFILE(CNT_UPDATE);
-@@ -360,8 +394,20 @@ void gameUpdate(int32 frames)
+@@ -360,8 +397,20 @@ void gameUpdate(int32 frames)
              updateItems();
          }
          updateLevel(frames);
@@ -324,11 +343,16 @@ index acc5fb6..e8f2c2b 100755
      {
      #ifdef CD32X
 diff --git a/src/fixed/inventory.h b/src/fixed/inventory.h
-index d01502c..11f2f91 100755
+index d01502c..4b354f5 100755
 --- a/src/fixed/inventory.h
 +++ b/src/fixed/inventory.h
-@@ -1020,6 +1020,46 @@ struct Inventory
+@@ -1018,8 +1018,51 @@ struct Inventory
+         {
+             gSettings.audio_sfx = opt.value;
              osSaveSettings();
++            if (gLevelID == LVL_TR1_TITLE) {
++                soundPlay(SND_LARA_SETUP, NULL);    // AUDIO-2: effects switched on in the title: the original's sound setup line
++            }
          }
  
 +    #if defined(CD32X_SD) && !defined(CD32X_SDX)
@@ -374,7 +398,7 @@ index d01502c..11f2f91 100755
          if ((optionIndex == OPT_ID_MUSIC) && (gSettings.audio_music != opt.value))
          {
              gSettings.audio_music = opt.value;
-@@ -1443,7 +1483,21 @@ struct Inventory
+@@ -1443,7 +1486,21 @@ struct Inventory
              case SLOT_SOUND:
              {
                  OPTION_SWITCH(STR_OPT_SOUND_SFX, gSettings.audio_sfx);
@@ -396,7 +420,7 @@ index d01502c..11f2f91 100755
                  break;
              }
              case SLOT_CONTROLS:
-@@ -1541,6 +1595,11 @@ struct Inventory
+@@ -1541,6 +1598,11 @@ struct Inventory
  
                  case OPT_VALUE:
                  {
@@ -853,7 +877,7 @@ index ee4b912..5274a96 100755
      gCartLevel = -1;                            /* the level slot is the movie's now */
  
 diff --git a/src/platform/32x/main.cpp b/src/platform/32x/main.cpp
-index 8b1a7d2..9d1fa64 100755
+index 8b1a7d2..15dac9d 100755
 --- a/src/platform/32x/main.cpp
 +++ b/src/platform/32x/main.cpp
 @@ -27,8 +27,26 @@ static void cdPause()               /* hardware rule: never hammer a COMM regist
@@ -901,28 +925,44 @@ index 8b1a7d2..9d1fa64 100755
  
  static void splashBar(int32 done, int32 total)
  {
-+#if defined(CD32X_SD) && !defined(CD32X_SDX)
-+    (void)done; (void)total;                       /* SD-2: no loading bar on the PRO (a level is there in a second or two) */
-+    return;
++#ifdef CD32X_SD
++    (void)done; (void)total;                       /* SD-2: no loading bar on the PRO (a level is there in a second or two); */
++    return;                                        /* X5/X7 V5 neither (the owner, 31 Dec 2026: "there shouldnt be any") */
 +#endif
      int32 inner = (BAR_X1 - 2) - (BAR_X0 + 2);
      int32 fill = (total > 0) ? (inner * done) / total : 0;
      volatile uint16* fb = (volatile uint16*)&MARS_FRAMEBUFFER + 0x100;
-@@ -200,6 +229,14 @@ static void splashBegin()
+@@ -184,8 +213,11 @@ static void splashPage(int32 done, int32 total)
+     splashBar(done, total);
+ }
+ 
++static bool gSplashOn = false;                     /* X5/X7 V5: the picture is shown (sfx.inc scdLoad) */
++
+ static void splashBegin()
+ {
++    gSplashOn = true;
+     const uint16* gamePal = gGamePalette;
+     osSetPalette(gSplashPic ? (const uint16*)gSplashPic : (const uint16*)SPLASH_BIN);   /* the picture's own colours */
+     gGamePalette = gamePal;                        /* ...but remember the game's */
+@@ -200,6 +232,10 @@ static void splashBegin()
  
  static void splashProgress(int32 done, int32 total)
  {
-+#if defined(CD32X_SD) && !defined(CD32X_SDX)
++#ifdef CD32X_SD
 +    (void)done; (void)total;                       /* SD-2: ... and no two page swaps a chunk for it */
 +    return;
-+#endif
-+#ifdef CD32X_SDX
-+    if ((done & 7) && done != total)               /* X V2: the bar every 8th chunk - its two page swaps took longer than */
-+        return;                                    /* the chunk (the card gives 32 KB in about 45 ms) */
 +#endif
      for (int32 i = 0; i < 2; i++)                  /* bar in both buffers, shown at once */
      {
          splashBar(done, total);
+@@ -210,6 +246,7 @@ static void splashProgress(int32 done, int32 total)
+ 
+ static void splashEnd()
+ {
++    gSplashOn = false;
+     for (int32 i = 0; i < 2; i++)                  /* nothing of the picture left behind */
+     {
+         pageClear();
 @@ -284,10 +321,18 @@ static const uint8* picLoad(int32 n)
  
  static void cdLoadFailed()                  /* red screen = a level could not be loaded */
@@ -975,10 +1015,24 @@ index 8b1a7d2..9d1fa64 100755
      if (--csParkDepth == 0) MARS_SYS_COMM4 = 0;
  }
  
-@@ -872,6 +927,10 @@ void updateInput()
+@@ -855,6 +910,10 @@ void osJoyVibrate(int32 index, int32 L, int32 R)
+ #include "bench.inc"               /* BENCH-1: emulator measurements only */
+ #endif
+ 
++#ifdef CD32X_SDX
++void scdFlush();                    /* sfx.inc */
++#endif
++
+ void updateInput()
+ {
+     keys = 0;
+@@ -872,6 +931,13 @@ void updateInput()
          MARS_SYS_COMM2 = (uint16)sfxVol;
          cdCmd((uint16)(CD_CMD_GET_PAD | (sfx << 8)));
      }
++#ifdef CD32X_SDX
++    scdFlush();                                    /* X5/X7 V5: the frame's effects to the Sega CD */
++#endif
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    sndPump(0);                                    /* SD-1 V4: the music stream's next piece (it answers in COMM8:
 +                                                      after the pad was read) */
@@ -986,7 +1040,23 @@ index 8b1a7d2..9d1fa64 100755
  #endif
  #ifdef CD32X_BENCH
      mask = benchPad();                             /* BENCH-1: the scripted pad */
-@@ -1260,8 +1319,15 @@ static const void* cavesLoad(LevelID id)
+@@ -941,8 +1007,15 @@ static bool sfxLevelHasBank(int32 id)
+     return rate >= 4000 && rate <= 11025 && (rn & 0xFFFF) == *(volatile const uint16*)(lvl + 30);
+ }
+ 
++#ifdef CD32X_SDX
++void scdLoad(int32 file);                          /* sfx.inc: a level's sounds to the Sega CD */
++#endif
++
+ static void sfxLoad(int32 id)                      /* the level's sound effects, if not there */
+ {
++#ifdef CD32X_SDX
++    scdLoad(id);                                   /* X5/X7 V5: under the loading picture */
++#endif
+     if (gSfxLevel == id)
+         return;
+     if (sfxLevelHasBank(id))                       /* SFX-4: the PWM plays them all */
+@@ -1260,8 +1333,15 @@ static const void* cavesLoad(LevelID id)
          if (cavesForced() || !cavesInCart(id))
  #endif
          {
@@ -1002,7 +1072,7 @@ index 8b1a7d2..9d1fa64 100755
              splashBegin();
              CD_STATE(0x4F00 | id);
              int32 res = cdLoadToCart((uint16)(CD_FILE_CAVES_BASE + id));
-@@ -1362,8 +1428,15 @@ const void* osLoadLevel(LevelID id)
+@@ -1362,8 +1442,15 @@ const void* osLoadLevel(LevelID id)
          }
      }
  
@@ -1018,7 +1088,7 @@ index 8b1a7d2..9d1fa64 100755
      gCartLevel = -1;                               /* PICS-1: the slot is overwritten from here */
      if (picForLevel(id))
          gSplashPic = picLoad(picForLevel(id));     /* PICS-1: the area's picture (NULL: the usual) */
-@@ -1466,6 +1539,76 @@ void sfxBankStart();
+@@ -1466,6 +1553,76 @@ void sfxBankStart();
  void sfxBankStop();
  #include "fmv.inc"                  /* FMV-1: the movie player (osPlayVideo, fmvAudio) */
  #include "sfx.inc"                  /* SFX-2: the sound effects through the 32X PWM */
@@ -1095,7 +1165,7 @@ index 8b1a7d2..9d1fa64 100755
  #endif
  
  extern "C" void pri_vbi_handler()
-@@ -1498,7 +1641,13 @@ extern "C" void secondary()
+@@ -1498,7 +1655,13 @@ extern "C" void secondary()
          uint32 sr;
          __asm__ volatile ("stc sr, %0" : "=r"(sr));
          sr = (sr & ~0xF0u) | 0x30u;
@@ -1109,7 +1179,7 @@ index 8b1a7d2..9d1fa64 100755
      }
  #endif
  
-@@ -1608,6 +1757,12 @@ int main()
+@@ -1608,6 +1771,12 @@ int main()
      SH2_WDT_WTCSR_TCNT = 0xA53E;
  
      MARS_SYS_COMM4 = 0;
@@ -1122,7 +1192,7 @@ index 8b1a7d2..9d1fa64 100755
  
  #ifdef CD32X
      /* on the console the Genesis layer (the loader's text) shows through the 32X picture */
-@@ -1625,6 +1780,17 @@ int main()
+@@ -1625,6 +1794,17 @@ int main()
  #ifdef CD32X
      osSaveSlots();                                 /* SLOTS-1: ask the Sub-CPU once, at start */
      osUbOnDisc();                                  /* UB-1: likewise (no CD look-ups once music plays) */
@@ -1141,7 +1211,7 @@ index 8b1a7d2..9d1fa64 100755
      gameInit();
  #ifdef CD32X_BENCH
 diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
-index ae09d8a..d647ccc 100755
+index ae09d8a..a677d97 100755
 --- a/src/platform/32x/sfx.inc
 +++ b/src/platform/32x/sfx.inc
 @@ -19,7 +19,8 @@
@@ -1220,10 +1290,21 @@ index ae09d8a..d647ccc 100755
  
      for (int32 i = 0; i < SFX_CHANNELS; i++)
          gSfxChan[i].p = NULL;
-@@ -249,8 +266,180 @@ static void sfxStop()                           /* slave: MARS_CMD_SFX_STOP */
+@@ -249,8 +266,309 @@ static void sfxStop()                           /* slave: MARS_CMD_SFX_STOP */
  }
  
  /* ----------------------------------------------------------------------------- the master */
++#ifdef CD32X_SD
++/* whose .SFX / .PCM file goes with the level file that is in use, as osLoadLevel picks it: the title has always run on Caves'
++   (until V13 the PRO played the title's menus from TITLE.SFX, which has other sounds under those numbers: silence) */
++static int32 sfxFileLevel()
++{
++    int32 id = int32(gLevelID);
++    if (id == LVL_TR1_TITLE || id > LVL_TR1_END2 || (id > LVL_TR1_10C && !osUbOnDisc()))
++        id = LVL_TR1_1;
++    return id;
++}
++#endif
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +/* ---------------------------------------------------------------------------------------
 + * V6 (the owner, 27 Dec 2026: "Yes go on improving the effects"): on the Mega EverDrive PRO the effects play through
@@ -1370,12 +1451,13 @@ index ae09d8a..d647ccc 100755
 +    if (n > 128 || !fxThere())
 +        return false;
 +    fxStopAll();
-+    if (gFxLevel != int32(gLevelID))
++    const int32 file = sfxFileLevel();
++    if (gFxLevel != file)
 +    {
 +        gFxLevel = -1;                                  /* (the MCU's copy owns the chip: no voice plays meanwhile) */
-+        if (cdLoadToCart(uint16(400 + int32(gLevelID))) <= 0)
++        if (cdLoadToCart(uint16(400 + file)) <= 0)
 +            return false;                               /* no .SFX file on the card */
-+        gFxLevel = int32(gLevelID);
++        gFxLevel = file;
 +    }
 +    for (int32 i = 0; i < 128; i++)
 +        gFxBase[i] = 0;
@@ -1393,15 +1475,132 @@ index ae09d8a..d647ccc 100755
 +    return true;
 +}
 +#endif
++#ifdef CD32X_SDX
++/* ---------------------------------------------------------------------------------------
++ * X5/X7 V5 (the owner, 31 Dec 2026: "X5 and X7 < use the SegaCD for sound effect and cdda"): the effects play on the Sega
++ *   CD's PCM chip, 8 voices, at 9 to 22 kHz where the PWM bank has 6 to 8 - and the slave mixes nothing.
++ *   <LEVEL>.PCM from the card's folder PCM\ (tools/ol_sfx_scd.py) goes to the Sega CD when the level comes: file 400 + the
++ *   level's number, 32 KB a command 85.  A sound is a request of 32 bits as the mixer's (sfxPush), sent with the pad: two a
++ *   command 86 (sd/ol_sd.c, sd/ol_scd.s).  No Sega CD, or no .PCM file: the PWM mixer plays as before.
++ * --------------------------------------------------------------------------------------- */
++#define CD_CMD_SCD_CHUNK    85
++#define CD_CMD_SCD_FX       86
++#define SCD_QUEUE           24
++#define SCD_LOOPS           8
++static int32  gScdOn = 0;
++static int32  gScdLevel = -1;                   /* whose sounds the Sega CD has */
++static uint32 gScdQ[SCD_QUEUE];
++static int32  gScdN = 0;
++static struct { int16 index, vol, pitch, age; } gScdLoop[SCD_LOOPS];    /* what was sent last; index -1: none */
++
++static void scdPush(uint32 r)
++{
++    if (gScdN < SCD_QUEUE) gScdQ[gScdN++] = r;
++}
++
++void scdFlush()
++{
++    for (int32 i = 0; i < gScdN; i += 2)
++    {
++        uint32 a = gScdQ[i], n = (i + 1 < gScdN) ? 2 : 1;
++        MARS_SYS_COMM2 = (uint16)(a >> 16);
++        CD_COMM12_16 = (uint16)a;
++        CD_COMM8_32 = (n == 2) ? gScdQ[i + 1] : 0;
++        cdCmd((uint16)(CD_CMD_SCD_FX | (n << 8)));
++    }
++    gScdN = 0;
++}
++
++static void scdForget()
++{
++    for (int32 i = 0; i < SCD_LOOPS; i++) gScdLoop[i].index = -1;
++}
++
++static void scdStopAll()                        /* now: after it the pad may not be asked for a while */
++{
++    gScdN = 0;
++    scdForget();
++    scdPush(SFX_OP_STOPALL << 30);
++    scdFlush();
++}
++
++static void scdPlay(int32 index, int32 volume, int32 pitch, int32 mode)
++{
++    scdPush((SFX_OP_PLAY << 30) | (uint32(mode & 3) << 28) | (uint32(pitch) << 16) | (uint32(volume) << 8) | uint32(index));
++}
++
++/* a loop runs in the Sega CD by itself: told when its volume changes, and now and then (a louder sound may have taken its voice) */
++static void scdLoop(int32 index, int32 volume, int32 pitch)
++{
++    int32 k = -1;
++    for (int32 i = 0; i < SCD_LOOPS; i++)
++    {
++        if (gScdLoop[i].index == index) { k = i; break; }
++        if (gScdLoop[i].index < 0 && k < 0) k = i;
++    }
++    if (k < 0 || index < 0 || index > 127 || volume <= 0)
++        return;
++    if (volume > 64) volume = 64;
++    if (gScdLoop[k].index == index && gScdLoop[k].vol == volume && gScdLoop[k].pitch == pitch && ++gScdLoop[k].age < 8)
++        return;
++    gScdLoop[k].index = int16(index); gScdLoop[k].vol = int16(volume); gScdLoop[k].pitch = int16(pitch); gScdLoop[k].age = 0;
++    scdPlay(index, volume, pitch, LOOP);
++}
++
++static void scdStopSample(int32 index)
++{
++    for (int32 i = 0; i < SCD_LOOPS; i++)
++        if (gScdLoop[i].index == index) gScdLoop[i].index = -1;
++    scdPush((SFX_OP_STOP << 30) | uint32(index));
++}
++
++void scdLoad(int32 file)                        /* main.cpp sfxLoad, with every level load */
++{
++    if (gScdLevel == file)
++        return;
++    gScdLevel = -1;
++    MARS_SYS_COMM2 = (uint16)(400 + file);
++    cdCmd(CD_CMD_OPEN_FILE);
++    int32 len = (MARS_SYS_COMM0 == 0) ? int32(CD_COMM8_32) : 0;
++    if (len <= 0)
++        return;
++    int32 chunks = (len + 32767) >> 15;
++    bool own = false;                           /* the level was in the cart still: a loading picture for the sounds */
++    for (int32 c = 0; c < chunks; c++)
++    {
++        MARS_SYS_COMM2 = (uint16)c;
++        CD_COMM12_16 = 1;
++        cdCmdSafe(CD_CMD_SCD_CHUNK);
++        if (MARS_SYS_COMM0 != 0 || CD_COMM12_16 != 0)
++            break;                              /* no Sega CD: at the first one */
++        if (!gSplashOn) { own = true; gSplashPic = NULL; splashBegin(); }
++        splashProgress(c + 1, chunks);
++        if (c + 1 == chunks) gScdLevel = file;
++    }
++    if (own)
++        splashEnd();
++}
++
++static bool scdStart()
++{
++    gScdOn = (gScdLevel == sfxFileLevel()) ? 1 : 0;
++    if (gScdOn)
++        scdStopAll();
++    return gScdOn != 0;
++}
++#endif
  void sfxBankStop()                              /* before a level load or a movie */
  {
++#ifdef CD32X_SDX
++    if (gScdOn) { scdStopAll(); gScdOn = 0; }
++#endif
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (gFxOn) { fxStopAll(); gFxOn = 0; }
 +#endif
      if (!gSfxOn)
          return;
      MARS_WAIT();
-@@ -276,6 +465,10 @@ void sfxBankStart()                             /* after a level load: its bank,
+@@ -276,6 +594,14 @@ void sfxBankStart()                             /* after a level load: its bank,
      if (rate < 4000 || rate > 11025 || int32(rn & 0xFFFF) != n)
          return;
  
@@ -1409,10 +1608,14 @@ index ae09d8a..d647ccc 100755
 +    if (fxStart(bank, SFX_THROUGH(o), n, rate))     /* V6: the sound core's voices - the PWM mixer stays off */
 +        return;
 +#endif
++#ifdef CD32X_SDX
++    if (n <= 128 && scdStart())                     /* X5/X7 V5: the Sega CD's PCM chip - the PWM mixer stays off */
++        return;
++#endif
      SFX_SHARED(gSfxData) = bank;
      SFX_SHARED(gSfxOffsets) = SFX_THROUGH(o);
      SFX_SHARED(gSfxCount) = n;
-@@ -302,6 +495,10 @@ static void sfxPush(uint32 r)
+@@ -302,25 +628,61 @@ static void sfxPush(uint32 r)
  
  bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no bank */
  {
@@ -1420,10 +1623,22 @@ index ae09d8a..d647ccc 100755
 +    if (gFxOn)
 +        return fxPlay(index, volume, pitch, mode);
 +#endif
++#ifdef CD32X_SDX
++    if (!gSfxOn && !gScdOn)
++        return false;
++#else
      if (!gSfxOn)
          return false;
++#endif
      if (index < 0 || index > 255 || volume <= 0)
-@@ -313,14 +510,29 @@ bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no
+         return true;
+     if (volume > 64) volume = 64;
+     if (pitch < 1) pitch = 1; else if (pitch > 255) pitch = 255;
++#ifdef CD32X_SDX
++    if (gScdOn) { scdPlay(index, volume, pitch, mode); return true; }
++#endif
+     sfxPush((SFX_OP_PLAY << 30) | (uint32(mode & 3) << 28) | (uint32(pitch) << 16) |
+             (uint32(volume) << 8) | uint32(index));
      return true;
  }
  
@@ -1431,6 +1646,9 @@ index ae09d8a..d647ccc 100755
 +{
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (gFxOn) { fxLoop(index, volume, pitch); return; }
++#endif
++#ifdef CD32X_SDX
++    if (gScdOn) { scdLoop(index, volume, pitch); return; }
 +#endif
 +    if (gSfxOn)
 +        sfxPlay(index, volume, pitch, LOOP);
@@ -1441,6 +1659,9 @@ index ae09d8a..d647ccc 100755
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (gFxOn) { fxStopSample(index); return; }
 +#endif
++#ifdef CD32X_SDX
++    if (gScdOn) { scdStopSample(index); return; }
++#endif
      if (gSfxOn && index >= 0 && index <= 255)
          sfxPush((SFX_OP_STOP << 30) | uint32(index));
  }
@@ -1449,6 +1670,9 @@ index ae09d8a..d647ccc 100755
  {
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
 +    if (gFxOn) { fxStopAll(); return; }
++#endif
++#ifdef CD32X_SDX
++    if (gScdOn) { scdStopAll(); return; }
 +#endif
      if (gSfxOn)
          sfxPush(SFX_OP_STOPALL << 30);
@@ -1922,6 +2146,38 @@ index b36fe66..7cda85c 100755
  
  all: $(TARGET).bin
  
+diff --git a/src/platform/32x/src-md/cd.s b/src/platform/32x/src-md/cd.s
+index ecf0c0e..d350945 100755
+--- a/src/platform/32x/src-md/cd.s
++++ b/src/platform/32x/src-md/cd.s
+@@ -67,6 +67,16 @@ WaitCmd:
+         beq     PauseResume
+         cmpi.b  #'C,0x800E.w
+         beq     CheckDisc
++.ifdef OLSDX
++        cmpi.b  #'X,0x800E.w            /* the effects on the PCM chip (ol_scd.s) */
++        beq     ScdPlay
++        cmpi.b  #'W,0x800E.w
++        beq     ScdGive
++        cmpi.b  #'L,0x800E.w
++        beq     ScdCopy
++        cmpi.b  #'G,0x800E.w
++        beq     ScdGo
++.endif
+         move.b  #'E,0x800F.w            /* sub comm port = ERROR */
+ WaitAck:
+         tst.b   0x800E.w
+@@ -179,5 +189,10 @@ track_number:
+         .word   0
+ 
+ 
++.ifdef OLSDX
++        .include "ol_scd.s"
++        .align  2
++.endif
++
+         .global Sub_End
+ Sub_End:
 diff --git a/src/platform/32x/src-md/crt0.s b/src/platform/32x/src-md/crt0.s
 index 491799c..ad8b2f3 100755
 --- a/src/platform/32x/src-md/crt0.s

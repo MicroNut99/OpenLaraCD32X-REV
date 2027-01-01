@@ -1,14 +1,14 @@
 # OpenLara32X_SDFX_@CART@ @VERSION@ - player's readme
 
-OpenLara (Tomb Raider) for the Sega 32X, played from the SD card of a **Mega EverDrive @CART@**. The music comes as real CD
-audio from a Sega CD.
+OpenLara (Tomb Raider) for the Sega 32X, played from the SD card of a **Mega EverDrive @CART@**. The music and the sound effects come
+from a Sega CD: CD audio, and its PCM chip.
 
 ## What you need
 
 - A Sega Genesis / Mega Drive, a 32X and a Mega EverDrive **@CART@**. (The X5, the X7 and the PRO each have a version of
   their own.)
-- For the music: a Sega CD / Mega CD and the music disc. **Without them the game runs with its sound effects and no
-  music.**
+- A Sega CD / Mega CD with the music disc. Without the disc there is no music. Without a Sega CD there is no music, and the
+  sound effects come from the 32X, at a lower quality.
 
 ## Setup
 
@@ -26,6 +26,7 @@ Your OpenLara CD32X game disc works as the music disc too.
 | `@ROM@` | the game |
 | `OPENLARA.SAV` | your saves and settings |
 | `PKD\` | the levels |
+| `PCM\` | the levels' sound effects, for the Sega CD |
 | `ROQ\` | the movies |
 | `RAW\` | the pictures |
 | `CREDITS.TXT` | who made what |
@@ -43,7 +44,7 @@ Your OpenLara CD32X game disc works as the music disc too.
 
 - **Music**: CD audio, 44,100 Hz stereo, from the disc. The drive takes a second or two to find a track. Sound > Music
   turns it on and off.
-- **Sound effects**: from the 32X. The places have their own sounds too: waterfalls, lava, machines, and the hum under water.
+- **Sound effects**: from the Sega CD's PCM chip, eight at once, disc or no disc. The places have their own sounds too: waterfalls, lava, machines, and the hum under water.
   The secret's chime and the spoken lines are on the music disc, so without it they are not heard.
 
 Source: https://github.com/MicroNut99/OpenLaraCD32X-REV (branch `sdcard`)

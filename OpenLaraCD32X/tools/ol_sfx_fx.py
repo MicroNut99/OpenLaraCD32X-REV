@@ -145,4 +145,5 @@ def main():
     print('    %d banks' % made)
 
 
-main()
+if __name__ == "__main__":
+    main()
