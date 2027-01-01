@@ -13,12 +13,12 @@ The whole game: all 15 levels, Lara's Home, the four **Unfinished Business** lev
 
 | Version | Needs | Loads from | Music | State |
 |---|---|---|---|---|
-| `OpenLara32X_SDFX` | 32X, Mega EverDrive **PRO** | the SD card | the SD card, or the music disc in a Sega CD | V10 runs on the console; V13 in the ares emulator only |
-| `OpenLara32X_SDFX_X5` | 32X, Mega EverDrive **X5**, a Sega CD for the music | the SD card | the music disc | V4: in the ares emulator only |
-| `OpenLara32X_SDFX_X7` | 32X, Mega EverDrive **X7**, a Sega CD for the music | the SD card | the music disc | V4: in the ares emulator only |
+| `OpenLara32X_SDFX` | 32X, Mega EverDrive **PRO** | the SD card | the SD card, or the music disc in a Sega CD | V10 runs on the console; V14 in the ares emulator only |
+| `OpenLara32X_SDFX_X5` | 32X, Mega EverDrive **X5**, a Sega CD for the music and the effects | the SD card | the music disc | V5: in the ares emulator only |
+| `OpenLara32X_SDFX_X7` | 32X, Mega EverDrive **X7**, a Sega CD for the music and the effects | the SD card | the music disc | V5: in the ares emulator only |
 | The disc version, v1.8 | 32X, Sega CD, a RAM cart of 4 MB | the disc | the disc | [docs/README_v1.8.md](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob/sdcard/docs/README_v1.8.md) |
 
-The X5 and X7 versions run without a Sega CD too, with sound effects and no music.
+The PRO plays everything with or without a Sega CD. The X5 and X7 versions run without one too: no music, and the effects from the 32X.
 
 To play: [the PRO's readme](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob/sdcard/OpenLaraCD32X/PLAYERS_README.md), [the X5's and X7's](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob/sdcard/OpenLaraCD32X/PLAYERS_README_X.md).
 
@@ -29,9 +29,10 @@ To play: [the PRO's readme](https://github.com/MicroNut99/OpenLaraCD32X-REV/blob
   Pyramid. They are there when the card or the disc has their files.
 - **Every enemy, trap and moving object**, with the rooms that change during a level.
 - **Sound effects**: every sound the original game plays, from the original's own samples - Lara, the animals and creatures, the traps, and
-  the places themselves (waterfalls, lava, machines, the hum under water). Checked level by level against the original files, 31 Dec 2026.
-  On the PRO they play through the cart's FPGA, six at once at 22,050 Hz; on the X5, the X7 and the disc version through the 32X, up to
-  eight at once.
+  the places themselves (waterfalls, lava, machines, the hum under water) - and the ones the PC game has but never plays: three bosses' death cries, silent
+  doors and blocks, the bear's feet. Checked level by level against the original files, 31 Dec 2026.
+  On the PRO they play through the cart's FPGA, six at once at 22,050 Hz; on the X5 and X7 through the Sega CD's PCM chip, eight at once at
+  9,000 to 22,000 Hz; on the disc version through the 32X.
 - **Music**, with the story's cues and voices if you supply them. On the PRO: Sound > Music has Off, Low, Medium, High, and CD when the disc is in.
 - **Movies** at their places in the story, and in the title's passport. A, B, C or Start ends one.
 - **16 save slots** and your settings, in a file on the SD card (`OPENLARA.SAV`), or in the RAM cart with the disc version.
@@ -78,9 +79,9 @@ add `EGYPT.PHD`, `CAT.PHD`, `END.PHD` and `END2.PHD` from Tomb Raider Gold.
 
 | Command | Makes |
 |---|---|
-| `VERSION=V13 bash build_sd.sh` | the PRO's folder for the SD card |
-| `SDCART=X5 VERSION=V4 bash build_sd.sh` | the X5's |
-| `SDCART=X7 VERSION=V4 bash build_sd.sh` | the X7's |
+| `VERSION=V14 bash build_sd.sh` | the PRO's folder for the SD card |
+| `SDCART=X5 VERSION=V5 bash build_sd.sh` | the X5's |
+| `SDCART=X7 VERSION=V5 bash build_sd.sh` | the X7's |
 | `python3 tools/make_music_cd.py music_map.txt soundtrack_wav <out>` | the music disc |
 | `bash build.sh` | the disc version |
 
