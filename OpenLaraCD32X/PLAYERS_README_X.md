@@ -43,6 +43,7 @@ Your OpenLara CD32X game disc works as the music disc too.
 
 - **Music**: CD audio, 44,100 Hz stereo, from the disc. The drive takes a second or two to find a track. Sound > Music
   turns it on and off.
-- **Sound effects**: from the 32X.
+- **Sound effects**: from the 32X. The places have their own sounds too: waterfalls, lava, machines, and the hum under water.
+  The secret's chime and the spoken lines are on the music disc, so without it they are not heard.
 
 Source: https://github.com/MicroNut99/OpenLaraCD32X-REV (branch `sdcard`)

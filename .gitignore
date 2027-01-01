@@ -14,3 +14,5 @@ build/
 OpenLaraCD32X/subcpu/ROMS/*
 !OpenLaraCD32X/subcpu/ROMS/README.txt
 OpenLaraCD32X/subcpu/cd/
+*.WAV
+OpenLaraCD32X/gba/packer/out32x/

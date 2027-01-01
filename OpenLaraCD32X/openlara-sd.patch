@@ -1,5 +1,5 @@
 diff --git a/src/fixed/common.h b/src/fixed/common.h
-index 5992438..9a772e3 100755
+index 5992438..7c2a45d 100755
 --- a/src/fixed/common.h
 +++ b/src/fixed/common.h
 @@ -1769,6 +1769,8 @@ struct Settings
@@ -11,6 +11,71 @@ index 5992438..9a772e3 100755
  };
  
  #define FD_SET_END(x,end)   ((x) |= ((end) << 15))
+@@ -1863,10 +1865,10 @@ enum EffectType
+     FX_FINISH_LEVEL   ,
+     FX_EARTHQUAKE     ,
+     FX_FLOOD          ,
+-    FX_UNK1           ,
++    FX_RAISING_BLOCK  ,
+     FX_STAIRS2SLOPE   ,
+-    FX_UNK3           ,
+-    FX_UNK4           ,
++    FX_DROP_SAND      ,
++    FX_POWER_UP       ,
+     FX_EXPLOSION      ,
+     FX_LARA_HANDSFREE ,
+     FX_FLIP_MAP       ,
+@@ -1890,6 +1892,7 @@ enum EffectType
+     FX_ASSAULT_FINISH ,
+     FX_FOOTPRINT      ,
+ // specific
++    FX_TR1_CHAIN_BLOCK = 15,
+     FX_TR1_FLICKER    = 16
+ };
+ 
+@@ -1926,7 +1929,7 @@ enum SoundID
+     SND_MAGNUMS_SHOT    = 44,
+     SND_SHOTGUN_SHOT    = 45,
+     SND_EMPTY           = 48,
+-    SND_HIT_UNDERWATER  = 50,
++    SND_HIT_UNDERWATER  = 50,       // AUDIO-1: TR1's lara_bullethit - an enemy's shot or shard hits Lara
+         
+     SND_UNDERWATER      = 60,
+ 
+@@ -1939,7 +1942,7 @@ enum SoundID
+     SND_HIT_RAT         = 95,
+         
+     SND_LIGHTNING       = 98,
+-    SND_ROCK            = 99,
++    SND_ROCK            = 99,       // AUDIO-1: the earthquake's blast (explosion_2)
+ 
+     SND_SWORD           = 103,
+     SND_EXPLOSION       = 104,
+@@ -1967,8 +1970,14 @@ enum SoundID
+     SND_FLAME           = 150,
+     SND_DART            = 151,
+         
++    SND_RAISING_BLOCK   = 117,      // AUDIO-1
++    SND_SAND            = 118,      // AUDIO-1
++    SND_POWER_UP        = 155,      // AUDIO-1
++    SND_TRAPDOOR        = 161,      // AUDIO-1: the sand trap opens
++
+     SND_TNT             = 170,
+     SND_MUTANT_DEATH    = 171,
++    SND_CHAIN_BLOCK     = 172,      // AUDIO-1
+     SND_SECRET          = 173,
+ 
+     SND_HELICOPTER      = 297,
+@@ -2932,6 +2941,9 @@ bool sndTrackIsPlaying();
+ void sndStopTrack();
+ void sndStopSample(int32 index);
+ void sndStop();
++extern int32 gLastCue;          // AUDIO-1: the last cue (not an ambience) a spot, a secret or an enemy started; 0: none in this level
++bool sndTrackLoops(int32 track);
++void sndLoopsUpdate();          // AUDIO-1: once a gameUpdate(): the looping sounds asked for since the last one play on, the others stop
+ 
+ void palGrayRemap(uint8* data, int32 size);
+ void palSet(const uint16* palette, int32 gamma, int32 bright);
 diff --git a/src/fixed/draw.h b/src/fixed/draw.h
 index f65c490..5acb155 100755
 --- a/src/fixed/draw.h
@@ -35,8 +100,139 @@ index f65c490..5acb155 100755
  }
  
  #ifdef PROFILING
+diff --git a/src/fixed/enemy.h b/src/fixed/enemy.h
+index 777627f..7818681 100755
+--- a/src/fixed/enemy.h
++++ b/src/fixed/enemy.h
+@@ -462,9 +462,26 @@ struct Enemy : ItemObj
+             p.y -= 512;
+             fxBlood(p, 0, 0);
+             tinfo.target->hit(damage, p, 0);
++            soundPlay(SND_HIT_UNDERWATER, &tinfo.target->pos);  // AUDIO-1: TR1 Spawn_GunHit
++        } else {                                                // AUDIO-1: TR1 Spawn_GunMiss: off the floor near her
++            vec3i p = tinfo.target->pos;
++            p.x += (rand_draw() - 0x4000) >> 6;
++            p.z += (rand_draw() - 0x4000) >> 6;
++            p.y = tinfo.target->roomFloor;
++            fxRicochet(tinfo.target->room, p, true);
+         }
+     }
+ 
++    // AUDIO-1: an enemy's line (TR1 tracks 51-56), once
++    void speech(int32 track)
++    {
++        if (gSaveGame.tracks[track] & TRACK_FLAG_ONCE)
++            return;
++        gSaveGame.tracks[track] |= TRACK_FLAG_ONCE;
++        gLastCue = track;
++        sndPlayTrack(track);
++    }
++
+     // OBJECTS-1: a visible projectile (the TR1 missiles: mutant shards, centaur bombs, Natla's
+     // bolts) that flies at Lara and can be dodged; the instant shot if the level has no model
+     void fire(ItemType missile, int32 damage, int32 maxDist)
+@@ -537,6 +554,11 @@ struct Enemy : ItemObj
+ 
+         int32 h = pos.y - roomFloor; 
+         bool badPos = (h > extraE->nav.stepHeight) || (h < extraE->nav.dropHeight);
++        // AUDIO-1: one that falls (the Torso out of its egg, Natla fainting in the air) is no step down: each tick put it back
++        // where it was, so the Torso hung in the air over its arena for good and Natla never got up again - both silent
++        if (flags & ITEM_FLAG_GRAVITY) {
++            badPos = false;
++        }
+ 
+         if (!badPos)
+         {
+@@ -674,6 +696,10 @@ struct Enemy : ItemObj
+             }
+         } else {
+             gSaveGame.kills++;
++            if (type == ITEM_MUTANT_1 || type == ITEM_MUTANT_2 || type == ITEM_MUTANT_3) {
++                soundPlay(SND_MUTANT_DEATH, &pos);  // AUDIO-1: TR1: its cry, and it bursts
++                soundPlay(SND_EXPLOSION, &pos);
++            }
+         #ifdef HIDE_CORPSES
+             corpseTimer = HIDE_CORPSES;
+         #endif
+@@ -714,8 +740,11 @@ struct Enemy : ItemObj
+         }
+ 
+     #ifdef HIDE_CORPSES
+-        if ((health <= 0) && !corpseTimer--)
++        // AUDIO-1: not Natla in her faint (health -8192): she gets up again, with her line - she was taken for a corpse,
++        // hidden and stopped, and her second half was never played
++        if ((health <= 0) && !(type == ITEM_NATLA && health == -8192) && !corpseTimer--)
+         {
++            burst();
+             deactivate();
+             flags &= ~ITEM_FLAG_STATUS;
+             flags |= ITEM_FLAG_STATUS_INVISIBLE;
+@@ -746,6 +775,7 @@ struct Enemy : ItemObj
+ 
+         if ((flags & ITEM_FLAG_STATUS) == ITEM_FLAG_STATUS_INACTIVE)
+         {
++            burst();
+             flags &= ~ITEM_FLAG_COLLISION;
+             health = NOT_ENEMY;
+             disable();
+@@ -760,6 +790,15 @@ struct Enemy : ItemObj
+         return goalState;
+     }
+ 
++    // AUDIO-1: the centaur and the Torso when their death animation is over, as TR1 (or when the corpse goes, if that is first)
++    void burst()
++    {
++        if (type == ITEM_CENTAUR || type == ITEM_ADAM) {
++            soundPlay(SND_MUTANT_DEATH, &pos);
++            soundPlay(SND_EXPLOSION, &pos);
++        }
++    }
++
+     virtual bool keepHeight()       // CLIMB-1: true while an animation carries the enemy up
+     {
+         return false;
+@@ -2801,6 +2840,9 @@ struct Skater : Human
+         if (health <= 0)
+             return goalState;
+ 
++        if (health < 120)
++            speech(56);                             // AUDIO-1: TR1: his line, once he is hurt
++
+         switch (state)
+         {
+             case SK_STOP:
+@@ -2936,6 +2978,7 @@ struct Natla : Human
+                 }
+                 if (state == N_FAINT && rand_logic() < WAKE_CHANCE) {
+                     health = HALF_HEALTH;
++                    speech(54);                         // AUDIO-1: TR1: "You can't bump off me and my brood so easily"
+                     return N_STAND;
+                 }
+                 return state == N_FAINT ? N_FAINT : goalState;
+@@ -2962,7 +3005,10 @@ struct Natla : Human
+                 case N_FLY:
+                 {
+                     if (canShot && rand_logic() < 0x0400)      // about one bolt a second
++                    {
+                         fire(ITEM_NATLA_BULLET, 100, DIST_SHOT);    // OBJECTS-1
++                        soundPlay(SND_NATLA_SHOT, &pos);            // AUDIO-1
++                    }
+                     if (!flying && pos.y >= roomFloor - 128)
+                         return N_STOP;
+                     break;
+@@ -3000,7 +3046,10 @@ struct Natla : Human
+                 if (state == N_RUN)
+                     tinfo.tilt = tinfo.turn;
+                 if (canShot && rand_logic() < 0x0600)      // about every 2/3 s
++                {
+                     fire(ITEM_NATLA_BULLET, 50, DIST_SHOT);         // OBJECTS-1
++                    soundPlay(SND_NATLA_SHOT, &pos);                // AUDIO-1
++                }
+                 return (canShot && abs(tinfo.angle) < ANGLE(30)) ? N_STAND : N_RUN;
+             }
+ 
 diff --git a/src/fixed/game.h b/src/fixed/game.h
-index acc5fb6..2b4fe47 100755
+index acc5fb6..e8f2c2b 100755
 --- a/src/fixed/game.h
 +++ b/src/fixed/game.h
 @@ -14,11 +14,14 @@ EWRAM_DATA LevelID gNextLevel = LVL_MAX;
@@ -63,9 +259,56 @@ index acc5fb6..2b4fe47 100755
      gSettings.video_gamma = 0;
      gSettings.video_fps = 1;
      gSettings.video_vsync = 0;
-@@ -362,6 +367,16 @@ void gameUpdate(int32 frames)
-         updateLevel(frames);
+@@ -185,6 +190,7 @@ void gameLoadLevel(const void* data)
+     memset(gFlipMaps, 0, sizeof(gFlipMaps));    // OBJECTS-1
+     gLavaParticles = 0;
+     gFlipEffect = -1;
++    gLastCue = 0;
+     gCameraBounce = 0;
+ 
+     readLevel((uint8*)data);
+@@ -325,6 +331,34 @@ void updateItems()
      }
+ }
+ 
++// AUDIO-1: the sounds of a place, as TR1 - the level's sound spots (waterfalls, lava, machines: 71 in six levels), asked
++// for every time and heard by the distance, and the hum while the camera's target is under water.  A spot's flags:
++// 0x80 - while the rooms are not flipped, 0x40 - while they are; none is heard with the camera under water.
++void updateSoundSources()
++{
++    if (!players[0] || isCutsceneLevel())
++        return;
++
++    const Camera &cam = playersExtra[0].camera;
++
++    if (cam.target.room && ROOM_FLAG_WATER(cam.target.room->info->flags)) {
++        soundPlay(SND_UNDERWATER, NULL);
++    }
++
++    if (!cam.view.room || ROOM_FLAG_WATER(cam.view.room->info->flags))
++        return;
++
++    const uint32 mask = gSaveGame.flipped ? 0x40 : 0x80;
++    const SoundSource* src = level.soundSources;
++    for (int32 i = 0; i < level.soundSourcesCount; i++, src++)
++    {
++        if (src->flags & mask) {
++            soundPlay(src->id, &src->pos);
++        }
++    }
++}
++
++
+ void gameUpdate(int32 frames)
+ {
+     PROFILE(CNT_UPDATE);
+@@ -360,8 +394,20 @@ void gameUpdate(int32 frames)
+             updateItems();
+         }
+         updateLevel(frames);
++        updateSoundSources();       // AUDIO-1
+     }
++    sndLoopsUpdate();               // AUDIO-1: (with the inventory open nothing asks: they stop)
  
 +#ifdef CD32X_TESTEND    /* V7, test builds only: every level ends by itself after a few seconds */
 +    {
@@ -164,6 +407,199 @@ index d01502c..11f2f91 100755
 +                #endif
                      break;
                  }
+ 
+diff --git a/src/fixed/item.h b/src/fixed/item.h
+index a023cca..b9abd83 100755
+--- a/src/fixed/item.h
++++ b/src/fixed/item.h
+@@ -27,6 +27,7 @@ int32 alignOffset(int32 a, int32 b)
+     return -(a + 1);
+ }
+ 
++
+ void* soundPlay(int16 id, const vec3i* pos)
+ {
+ #if (defined(__32X__) && !defined(CD32X)) || defined(__WIN32__) // TODO  (OL-6: CD32X plays sounds)
+diff --git a/src/fixed/object.h b/src/fixed/object.h
+index 4b5cce0..f9696d6 100755
+--- a/src/fixed/object.h
++++ b/src/fixed/object.h
+@@ -1104,7 +1104,7 @@ struct Block : Object
+             flags &= ~(ITEM_FLAG_GRAVITY | ITEM_FLAG_STATUS);
+             flags |= ITEM_FLAG_STATUS_INACTIVE;
+             pos.y = roomFloor;
+-            // TODO EarthQuake + playSound 70 (Thor room)
++            soundPlay(SND_BOULDER, &pos);   // AUDIO-1: TR1: a falling block lands (the Thor room)
+         }
+ 
+         if ((flags & ITEM_FLAG_STATUS) == ITEM_FLAG_STATUS_INACTIVE)
+diff --git a/src/fixed/room.h b/src/fixed/room.h
+index 7f71eca..ba7fe7b 100755
+--- a/src/fixed/room.h
++++ b/src/fixed/room.h
+@@ -1156,7 +1156,12 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
+                     if (FD_ONCE(data)) {
+                         flags |= TRACK_FLAG_ONCE;
+                     }
+-                    sndPlayTrack(track);
++                    // AUDIO-1: TR1: the cue that played last is not started again.  A spot without "once" asks every tick Lara
++                    // stands on it: the track started over each time and was never heard (The Great Pyramid's first room)
++                    if (track != gLastCue) {
++                        if (!sndTrackLoops(track)) gLastCue = track;
++                        sndPlayTrack(track);
++                    }
+                 } else {
+                     sndStopTrack();
+                 }
+@@ -1172,6 +1177,7 @@ void checkTrigger(const FloorData* fd, ItemObj* lara)
+                 if (gSaveGame.secrets & (1 << FD_ARGS(triggerCmd)))
+                     break;
+                 gSaveGame.secrets |= (1 << FD_ARGS(triggerCmd));
++                gLastCue = 13;
+                 sndPlayTrack(13);
+                 break;
+             }
+diff --git a/src/fixed/traps.h b/src/fixed/traps.h
+index 58f9dae..a8e168d 100755
+--- a/src/fixed/traps.h
++++ b/src/fixed/traps.h
+@@ -30,6 +30,7 @@ int32 gItemsCount;                  // level items + the ones made at level star
+ uint8 gFlipMaps[10];                // TR1 flipmap[]: trigger mask bits + once (bit 5)
+ int32 gFlipEffect = -1;             // TR1 flipeffect / flip_timer
+ int32 gFlipTimer;
++int32 gLastCue = 0;
+ 
+ // a new item from the free list, with known flags (ItemObj::add leaves the old ones)
+ // OBJECTS-1: a trap or object that starts invisible (bit 8 of its flags in the level) is shown and
+@@ -222,12 +223,20 @@ void fxStart(int32 fx, ItemObj* item)
+         case FX_EARTHQUAKE:
+         case FX_FLOOD:
+         case FX_STAIRS2SLOPE:
++        case FX_DROP_SAND:                  // AUDIO-1: these four were not here
++        case FX_POWER_UP:
++        case FX_TR1_CHAIN_BLOCK:
++        case FX_TR1_FLICKER:
+             gFlipEffect = fx;               // timed: fxUpdate
+             gFlipTimer = 0;
+             break;
+ 
++        case FX_RAISING_BLOCK:              // AUDIO-1
++            soundPlay(SND_RAISING_BLOCK, NULL);
++            break;
++
+         case FX_EXPLOSION:
+-            soundPlay(SND_EXPLOSION, NULL);
++            soundPlay(SND_TNT, NULL);       // AUDIO-1: TR1's own sound for it (was SND_EXPLOSION)
+             gCameraBounce = -75;
+             break;
+ 
+@@ -252,24 +261,65 @@ void fxUpdate()                             // every logic frame: the timed effe
+ 
+     switch (gFlipEffect)
+     {
+-        case FX_EARTHQUAKE:                 // TR1 earth_quake
++        case FX_EARTHQUAKE:                 // TR1 earth_quake (AUDIO-1: its own sounds - 99, 147, 70)
+             if (gFlipTimer == 0) {
+-                soundPlay(SND_EXPLOSION, NULL);
++                soundPlay(SND_ROCK, NULL);
+                 gCameraBounce = -250;
+-            } else if (gFlipTimer == 3 || gFlipTimer == 35) {
+-                soundPlay(SND_BOULDER, NULL);
+-            } else if (gFlipTimer == 20 || gFlipTimer == 50 || gFlipTimer == 70) {
++            } else if (gFlipTimer == 3) {
+                 soundPlay(SND_STOMP, NULL);
++            } else if (gFlipTimer == 35) {
++                soundPlay(SND_ROCK, NULL);
++            } else if (gFlipTimer == 20 || gFlipTimer == 50 || gFlipTimer == 70) {
++                soundPlay(SND_BOULDER, NULL);
+             }
+             if (++gFlipTimer >= 105) gFlipEffect = -1;
+             break;
+ 
+-        case FX_FLOOD:                      // TR1 flood_fx
+-            if (gFlipTimer == 0 && lara) {
+-                soundPlay(SND_FLOOD, &lara->pos);
++        case FX_FLOOD:                      // TR1 flood_fx (AUDIO-1: a loop, for four seconds: nearer in the first, then away)
++        {
++            if (lara) {
++                vec3i p = lara->pos;
++                p.y = lara->extraL->camera.target.pos.y + 100 * abs(gFlipTimer - 30);
++                soundPlay(SND_FLOOD, &p);
+             }
+             if (++gFlipTimer > 4 * 30) gFlipEffect = -1;
+             break;
++        }
++
++        case FX_DROP_SAND:                  // AUDIO-1: TR1 dropsand_fx, powerup_fx: a loop for four seconds, going away
++        case FX_POWER_UP:
++        {
++            if (gFlipTimer == 0 && gFlipEffect == FX_DROP_SAND) {
++                soundPlay(SND_TRAPDOOR, NULL);
++            }
++            if (lara) {
++                vec3i p = lara->extraL->camera.target.pos;
++                p.y += 100 * gFlipTimer;
++                soundPlay(gFlipEffect == FX_DROP_SAND ? SND_SAND : SND_POWER_UP, &p);
++            }
++            if (++gFlipTimer > 4 * 30) gFlipEffect = -1;
++            break;
++        }
++
++        case FX_TR1_CHAIN_BLOCK:            // AUDIO-1: TR1 chainblock_fx (Tomb of Tihocan)
++            if (gFlipTimer == 0) {
++                soundPlay(SND_CHAIN_BLOCK, NULL);
++            }
++            if (++gFlipTimer > 54) {
++                soundPlay(SND_SPLASH, NULL);
++                gFlipEffect = -1;
++            }
++            break;
++
++        case FX_TR1_FLICKER:                // AUDIO-1: TR1 flicker_fx (Atlantis): the rooms flip - and with them their sound spots
++            if (gFlipTimer == 90 || gFlipTimer == 92 || gFlipTimer == 105 || gFlipTimer == 107) {
++                flipMap();
++            }
++            if (++gFlipTimer > 125) {
++                flipMap();
++                gFlipEffect = -1;
++            }
++            break;
+ 
+         case FX_STAIRS2SLOPE:
+             if (++gFlipTimer > 5) {
+@@ -1111,12 +1161,12 @@ struct Earthquake : Object                  // The Great Pyramid
+         if (rand_draw() < 0x100)
+         {
+             gCameraBounce = -150;
+-            soundPlay(SND_BOULDER, NULL);
++            soundPlay(SND_STOMP, NULL);     // AUDIO-1: TR1's order of the two (147, then 70)
+         }
+         else if (rand_logic() < 0x400)
+         {
+             gCameraBounce = 50;
+-            soundPlay(SND_STOMP, NULL);
++            soundPlay(SND_BOULDER, NULL);
+         }
+     }
+ 
+@@ -1463,11 +1513,18 @@ struct Missile : ItemObj                    // mutant shards, centaur bombs, Nat
+         {
+             trapExplosion(room, pos);
+             soundPlay(SND_EXPLOSION, &pos);
++            if (hitLara && players[0]->health > 0) {
++                soundPlay(SND_DAMAGE, &players[0]->pos);        // AUDIO-1
++            }
+         }
+         else if (!hitLara)
+         {
+             fxRicochet(room, pos, true);
+         }
++        else
++        {
++            soundPlay(SND_HIT_UNDERWATER, &players[0]->pos);    // AUDIO-1
++        }
+         remove();
+     }
  
 diff --git a/src/platform/32x/Makefile b/src/platform/32x/Makefile
 index 44629f5..4c1f219 100755
@@ -705,10 +1141,27 @@ index 8b1a7d2..9d1fa64 100755
      gameInit();
  #ifdef CD32X_BENCH
 diff --git a/src/platform/32x/sfx.inc b/src/platform/32x/sfx.inc
-index ae09d8a..6792fe8 100755
+index ae09d8a..d647ccc 100755
 --- a/src/platform/32x/sfx.inc
 +++ b/src/platform/32x/sfx.inc
-@@ -61,6 +61,10 @@ static int16 gSfxAcc[160];                      /* one block before the PWM conv
+@@ -19,7 +19,8 @@
+  *     movie player's buffers (gFmvSnd), never used at the same time.
+  *   - Samples are read cache-through from the cart (the slave's cache stays the renderer's).
+  *   - 8 channels.  The engine's modes as on the GBA: UNIQUE = a sample already playing only
+- *     gets the new volume, REPLAY = it restarts, others = a new channel.  A full mixer drops
++ *     gets the new volume, REPLAY = it restarts, LOOP (AUDIO-1) = as UNIQUE, and it goes round
++ *     until it is stopped.  A full mixer drops
+  *     the quietest channel for a louder sound.
+  *   - The master never touches the mixer's state: requests go through a ring of 32 words
+  *     (cache-through), read at the start of every block.
+@@ -55,12 +56,17 @@ struct SfxChan
+     uint32 inc;
+     int32 vol;                                  /* 0..64 */
+     int32 index;
++    int32 loop;                                 /* AUDIO-1: at its end it goes on from its start */
+ };
+ static SfxChan gSfxChan[SFX_CHANNELS];
+ static int16 gSfxAcc[160];                      /* one block before the PWM conversion */
  static int32 gSfxRun = 0;                       /* slave: DMA running */
  static int32 gSfxPlaying;                       /* the block the DMA plays */
  static int32 gSfxMul, gSfxN, gSfxCenter, gSfxMax;
@@ -719,7 +1172,44 @@ index ae09d8a..6792fe8 100755
  static const uint8* gSfxBank;                   /* slave copies of the shared bank */
  static const uint8* gSfxTable;
  static int32 gSfxBankCount;
-@@ -217,6 +221,10 @@ static void sfxStart()                          /* slave: MARS_CMD_SFX_START */
+@@ -101,7 +107,7 @@ static void sfxRequest(uint32 r)
+     uint32 inc = ((r >> 16) & 0xFF) << 9;       /* pitch 128 = 1.0 */
+     int32 mode = int32((r >> 28) & 3);
+ 
+-    if (mode == UNIQUE || mode == REPLAY)
++    if (mode == UNIQUE || mode == REPLAY || mode == LOOP)
+     {
+         for (int32 i = 0; i < SFX_CHANNELS; i++)
+         {
+@@ -133,6 +139,7 @@ static void sfxRequest(uint32 r)
+     best->inc = inc;
+     best->vol = vol;
+     best->index = index;
++    best->loop = (mode == LOOP);
+ }
+ 
+ static void sfxFill(int32 b)                    /* mix block b */
+@@ -161,10 +168,16 @@ static void sfxFill(int32 b)                    /* mix block b */
+         uint32 pos = c.pos, inc = c.inc, end = c.end;
+         int32 vol = c.vol;
+         int32 i = 0;
+-        for (; i < n && pos < end; i++)
++        for (;;)
+         {
+-            acc[i] += int16((p[pos >> 16] * vol) >> 3);
+-            pos += inc;
++            for (; i < n && pos < end; i++)
++            {
++                acc[i] += int16((p[pos >> 16] * vol) >> 3);
++                pos += inc;
++            }
++            if (pos < end || !c.loop)
++                break;
++            pos -= end;                         /* AUDIO-1 */
+         }
+         c.pos = pos;
+         if (pos >= end)
+@@ -217,6 +230,10 @@ static void sfxStart()                          /* slave: MARS_CMD_SFX_START */
      int32 cycle = (((clock << 1) / (rate * gSfxMul) + 1) >> 1) + 1;
      gSfxCenter = cycle >> 1;
      gSfxMax = gSfxCenter - 2;
@@ -730,7 +1220,7 @@ index ae09d8a..6792fe8 100755
  
      for (int32 i = 0; i < SFX_CHANNELS; i++)
          gSfxChan[i].p = NULL;
-@@ -249,8 +257,122 @@ static void sfxStop()                           /* slave: MARS_CMD_SFX_STOP */
+@@ -249,8 +266,180 @@ static void sfxStop()                           /* slave: MARS_CMD_SFX_STOP */
  }
  
  /* ----------------------------------------------------------------------------- the master */
@@ -802,8 +1292,63 @@ index ae09d8a..6792fe8 100755
 +    return true;
 +}
 +
++/* AUDIO-1: the looping sounds on the core, whose voices cannot loop: tools/ol_sfx_fx.py fills a looping sound's record
++   with the sound over and over, 65,535 samples, and fades the first and the last quarter of a second of it; the next
++   voice starts the same record a quarter of a second before the one that plays ends, so one comes up as the other goes.
++   Once a gameUpdate() for each loop that is heard.  At most FX_LOOPS of them. */
++#define FX_LOOPS    4
++static int16  gFxLoopIdx[FX_LOOPS] = { -1, -1, -1, -1 };
++static int16  gFxLoopV[FX_LOOPS];               /* the voice that started last */
++static int32  gFxLoopT[FX_LOOPS];               /* gFrameIndex when it started */
++static int32  gFxLoopN;                         /* frames from one start to the next at 22,050 Hz */
++
++static void fxLoop(int32 index, int32 volume, int32 pitch)
++{
++    if (index < 0 || index > 127 || volume <= 0 || !gFxBase[index])
++        return;
++    if (volume > 64) volume = 64;
++    int32 k = -1;
++    for (int32 i = 0; i < FX_LOOPS; i++)
++    {
++        if (gFxLoopIdx[i] == index) { k = i; break; }
++        if (gFxLoopIdx[i] < 0 && k < 0) k = i;
++    }
++    if (k < 0)
++        return;
++    uint16 act = FX_CART(0x3FFE04);
++    for (int32 v = 0; v < FX_VOICES; v++)
++    {
++        if (gFxIdx[v] >= 0 && !((act >> v) & 1) && uint32(gFrameIndex - gFxT[v]) > 3)
++            gFxIdx[v] = -1;
++        if (gFxIdx[v] == index && gFxVol[v] != volume)      /* (both voices, when one comes and one goes) */
++        {
++            gFxVol[v] = int16(volume);
++            fxVoice(0x90, v, index, volume, pitch);
++        }
++    }
++    int32 now = gFrameIndex;
++    bool on = gFxLoopIdx[k] == index && gFxIdx[gFxLoopV[k]] == index;
++    if (on && now - gFxLoopT[k] < (gFxLoopN << 11) / int32(gFxBase[index]))
++        return;
++    int32 best = -1;                                        /* a free voice, or the quietest that is not this loop's */
++    for (int32 v = 0; v < FX_VOICES; v++)
++    {
++        if (gFxIdx[v] < 0) { best = v; break; }
++        if (gFxIdx[v] != index && (best < 0 || gFxVol[v] < gFxVol[best]))
++            best = v;
++    }
++    if (best < 0 || (gFxIdx[best] >= 0 && gFxVol[best] > volume))
++        return;                                             /* (the next gameUpdate() asks again) */
++    fxVoice(0x80, best, index, volume, pitch);
++    gFxIdx[best] = int16(index); gFxVol[best] = int16(volume); gFxT[best] = now;
++    gFxLoopIdx[k] = int16(index); gFxLoopV[k] = int16(best); gFxLoopT[k] = now;
++}
++
 +static void fxStopSample(int32 index)
 +{
++    for (int32 i = 0; i < FX_LOOPS; i++)
++        if (gFxLoopIdx[i] == index) gFxLoopIdx[i] = -1;
++
 +    for (int32 v = 0; v < FX_VOICES; v++)
 +        if (gFxIdx[v] == index) { fxB(0xA0 | v); gFxIdx[v] = -1; }
 +}
@@ -813,6 +1358,8 @@ index ae09d8a..6792fe8 100755
 +    fxB(0xC0);
 +    for (int32 v = 0; v < FX_VOICES; v++)
 +        gFxIdx[v] = -1;
++    for (int32 i = 0; i < FX_LOOPS; i++)
++        gFxLoopIdx[i] = -1;
 +}
 +
 +/* after a level load (and after a movie): bank / table / n / rate are the level file's PWM bank, checked.
@@ -841,6 +1388,7 @@ index ae09d8a..6792fe8 100755
 +        uint32 ms = (len * 1000u) / uint32(rate);       /* (tools/ol_sfx_fx.py: the same sum) */
 +        gFxBase[i] = ms <= 2900 ? 2048 : ms <= 5800 ? 1024 : 743;      /* 22,050 / 11,025 / 8,000 Hz */
 +    }
++    gFxLoopN = (MARS_VDP_DISPMODE & MARS_NTSC_FORMAT) ? 163 : 136;     /* (65,535 samples less the quarter second) */
 +    gFxOn = 1;
 +    return true;
 +}
@@ -853,7 +1401,7 @@ index ae09d8a..6792fe8 100755
      if (!gSfxOn)
          return;
      MARS_WAIT();
-@@ -276,6 +398,10 @@ void sfxBankStart()                             /* after a level load: its bank,
+@@ -276,6 +465,10 @@ void sfxBankStart()                             /* after a level load: its bank,
      if (rate < 4000 || rate > 11025 || int32(rn & 0xFFFF) != n)
          return;
  
@@ -864,7 +1412,7 @@ index ae09d8a..6792fe8 100755
      SFX_SHARED(gSfxData) = bank;
      SFX_SHARED(gSfxOffsets) = SFX_THROUGH(o);
      SFX_SHARED(gSfxCount) = n;
-@@ -302,6 +428,10 @@ static void sfxPush(uint32 r)
+@@ -302,6 +495,10 @@ static void sfxPush(uint32 r)
  
  bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no bank */
  {
@@ -875,8 +1423,19 @@ index ae09d8a..6792fe8 100755
      if (!gSfxOn)
          return false;
      if (index < 0 || index > 255 || volume <= 0)
-@@ -315,12 +445,18 @@ bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no
+@@ -313,14 +510,29 @@ bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode)   /* false = no
+     return true;
+ }
  
++void sfxLoop(int32 index, int32 volume, int32 pitch)        /* AUDIO-1: sndLoopsUpdate(), for each loop that is heard */
++{
++#if defined(CD32X_SD) && !defined(CD32X_SDX)
++    if (gFxOn) { fxLoop(index, volume, pitch); return; }
++#endif
++    if (gSfxOn)
++        sfxPlay(index, volume, pitch, LOOP);
++}
++
  void sfxStopSample(int32 index)
  {
 +#if defined(CD32X_SD) && !defined(CD32X_SDX)
@@ -895,7 +1454,7 @@ index ae09d8a..6792fe8 100755
          sfxPush(SFX_OP_STOPALL << 30);
  }
 diff --git a/src/platform/32x/sound.cpp b/src/platform/32x/sound.cpp
-index 555eaf9..7e34d3a 100755
+index 555eaf9..991d169 100755
 --- a/src/platform/32x/sound.cpp
 +++ b/src/platform/32x/sound.cpp
 @@ -16,10 +16,238 @@
@@ -1137,7 +1696,21 @@ index 555eaf9..7e34d3a 100755
      MARS_SYS_COMM0 = cmd;
      for (int32 n = 0; n < 2000000 && MARS_SYS_COMM0 != 0; n++)
          for (volatile int32 k = 0; k < 64; k++) {}
-@@ -74,7 +302,11 @@ void sfxStopSample(int32 index);
+@@ -35,6 +263,8 @@ static bool sndLoops(int32 track)
+            (track >= TRACK_TR1_CISTERN && track <= TRACK_TR1_PYRAMID);
+ }
+ 
++bool sndTrackLoops(int32 track) { return sndLoops(track); }     /* AUDIO-1: room.h */
++
+ /* ORIG-1: each level's ambience in the original game (OpenLara's full TR1 level table - the
+    32X table, common.cpp, lists only the first levels, the others ask for track 0) */
+ static int32 sndLevelAmbience()
+@@ -70,11 +300,16 @@ void sndInit() {}
+ void sfxBankStart();
+ void sfxBankStop();
+ bool sfxPlay(int32 index, int32 volume, int32 pitch, int32 mode);
++void sfxLoop(int32 index, int32 volume, int32 pitch);       /* AUDIO-1 */
+ void sfxStopSample(int32 index);
  void sfxStopAll();
  extern bool gPcmPackOk;                         /* SFX-4: main.cpp */
  void sndInitSamples() { sfxBankStart(); }      /* SFX-2: a new level is loaded */
@@ -1149,7 +1722,57 @@ index 555eaf9..7e34d3a 100755
  /* OL-6: the sound effects of a frame go to the Sub-CPU with the pad request; the number is
     the engine's sample index + 1, the Sub-CPU maps it to the level's PCM pack.
     SFX-1: up to 3 per frame (the loudest; was 1): main.cpp sends the first with the pad
-@@ -189,7 +421,7 @@ void sndPlayTrack(int32 track)
+@@ -85,10 +320,49 @@ static int32 sndPending[SND_PENDING_MAX];       /* sample index + 1 */
+ static int32 sndPendingVol[SND_PENDING_MAX];
+ static int32 sndPendingCount = 0;
+ 
++/* AUDIO-1: the looping sounds (TR1's mode 2: waterfalls, lava, sand, the flood, the hum under water).  The game asks for
++   one every time it is heard, once for each spot; sndLoopsUpdate(), once a gameUpdate(), plays each at the loudest it was
++   asked for and stops the ones nobody asked for - as TR1's Sound_UpdateEffects. */
++#define SND_LOOPS 8
++struct SndLoop { int16 index, vol, pitch, on; };        /* index -1: free; vol 0: not asked for; on: it plays */
++static SndLoop sndLoop[SND_LOOPS] = { {-1,0,0,0}, {-1,0,0,0}, {-1,0,0,0}, {-1,0,0,0}, {-1,0,0,0}, {-1,0,0,0}, {-1,0,0,0}, {-1,0,0,0} };
++
++static void sndLoopAsk(int32 index, int32 volume, int32 pitch)
++{
++    SndLoop* f = NULL;
++    for (int32 i = 0; i < SND_LOOPS; i++)
++    {
++        SndLoop &l = sndLoop[i];
++        if (l.index == index) { f = &l; break; }
++        if (l.index < 0 && !f) f = &l;
++    }
++    if (!f)
++        return;
++    if (f->index != index) { f->index = int16(index); f->vol = 0; f->on = 0; }
++    if (volume > f->vol) { f->vol = int16(volume); f->pitch = int16(pitch); }
++}
++
++void sndLoopsUpdate()
++{
++    for (int32 i = 0; i < SND_LOOPS; i++)
++    {
++        SndLoop &l = sndLoop[i];
++        if (l.index < 0)
++            continue;
++        if (l.vol > 0) { sfxLoop(l.index, l.vol, l.pitch); l.vol = 0; l.on = 1; }
++        else { if (l.on) sfxStopSample(l.index); l.index = -1; l.on = 0; }
++    }
++}
++
+ void* sndPlaySample(int32 index, int32 volume, int32 pitch, int32 mode)
+ {
+     if (index < 0 || index > 253)
+         return NULL;
++    if (mode == LOOP)
++    {
++        sndLoopAsk(index, volume, pitch);
++        return NULL;
++    }
+     if (sfxPlay(index, volume, pitch, mode))    /* SFX-2: through the PWM */
+         return NULL;
+     if (!gPcmPackOk)                            /* SFX-4: this level has no PCM pack loaded */
+@@ -189,7 +463,7 @@ void sndPlayTrack(int32 track)
          MARS_SYS_COMM2 = (uint16)(track | 0x8000);
          sndCmd(SND_CMD_PLAY);
          sndTrack = track;
@@ -1158,7 +1781,7 @@ index 555eaf9..7e34d3a 100755
          return;
      }
  
-@@ -199,6 +431,10 @@ void sndPlayTrack(int32 track)
+@@ -199,6 +473,10 @@ void sndPlayTrack(int32 track)
         changes the ambience for the rest of the visit, as the original's loop track.  Every other
         track - the floor spots' music, the secret chime, the voices - plays once; when it has
         ended the engine asks again and the ambience comes back. */
@@ -1169,7 +1792,7 @@ index 555eaf9..7e34d3a 100755
      if (gLevelID == LVL_TR1_TITLE)
          track = SND_TRACK_TITLE;                    /* the title: the main theme */
      else if (track < SND_TRACK_FIRST)
-@@ -206,14 +442,40 @@ void sndPlayTrack(int32 track)
+@@ -206,14 +484,40 @@ void sndPlayTrack(int32 track)
      else if (sndLoops(track))
          sndAmbience = track;
      if (track < SND_TRACK_FIRST || track > SND_TRACK_LAST || !sndOnDisc(track))
@@ -1194,7 +1817,7 @@ index 555eaf9..7e34d3a 100755
 +    (void)state;
 +    sndCdPoll();
 +    sndFeed();
-+}
+ }
 +#endif
 +
 +#ifdef SD_CORE
@@ -1206,12 +1829,12 @@ index 555eaf9..7e34d3a 100755
 +        MARS_SYS_COMM2 = t & 0x80FF;
 +        sndCmd(SND_CMD_PLAY);
 +    }
- }
++}
 +#endif
  
  void sndForgetTrack()               /* FMV-1: a movie stopped the music - the engine restarts it */
  {
-@@ -248,9 +510,36 @@ bool sndTrackIsPlaying()
+@@ -248,15 +552,47 @@ bool sndTrackIsPlaying()
          sndGrace--;
          return true;
      }
@@ -1248,6 +1871,35 @@ index 555eaf9..7e34d3a 100755
      sndTrack = 0;                   /* the cue has ended - the engine restarts the ambience */
      return false;
  }
+ 
+ void sndStopSample(int32 index) { sfxStopSample(index); }
+-void sndStop() { sndCutLevel = -1; sndAmbience = 0; sndPendingCount = 0; sfxStopAll(); }
++void sndStop()
++{
++    sndCutLevel = -1; sndAmbience = 0; sndPendingCount = 0;
++    for (int32 i = 0; i < SND_LOOPS; i++) { sndLoop[i].index = -1; sndLoop[i].on = 0; }
++    sfxStopAll();
++}
+                                         /* OL-8: effects only - the CD music keeps playing;
+                                            CUTAUDIO-1: a level starts - its sound may play */
+ void sndFill(uint8* buffer, int32 count) {}
+@@ -303,6 +639,16 @@ void sndStopSample(int32 index)
+     // TODO
+ }
+ 
++bool sndTrackLoops(int32 track)
++{
++    return false; // TODO
++}
++
++void sndLoopsUpdate()
++{
++    // TODO
++}
++
+ void sndStop()
+ {
+     // TODO
 diff --git a/src/platform/32x/src-md/Makefile b/src/platform/32x/src-md/Makefile
 index b36fe66..7cda85c 100755
 --- a/src/platform/32x/src-md/Makefile

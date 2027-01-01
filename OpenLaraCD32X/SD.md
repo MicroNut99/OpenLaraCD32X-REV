@@ -8,8 +8,8 @@ the game runs. Built on the findings of SDCard-DeepStorage (`medpro/`, `doom32xs
 
 ```
 VERSION=V1 bash build_sd.sh             ->  sd_out/OpenLara32X_SDFX/      the Mega EverDrive PRO
-SDCART=X5 VERSION=V3 bash build_sd.sh   ->  sd_out_x5/OpenLara32X_SDFX_X5/  the Mega EverDrive X5 (below)
-SDCART=X7 VERSION=V3 bash build_sd.sh   ->  sd_out_x7/OpenLara32X_SDFX_X7/  the Mega EverDrive X7
+SDCART=X5 VERSION=V4 bash build_sd.sh   ->  sd_out_x5/OpenLara32X_SDFX_X5/  the Mega EverDrive X5 (below)
+SDCART=X7 VERSION=V4 bash build_sd.sh   ->  sd_out_x7/OpenLara32X_SDFX_X7/  the Mega EverDrive X7
 ```
 Copy the folder to the card's root.
 
@@ -57,6 +57,46 @@ nothing may read the cart - on this cart an SH2 read then returns garbage, a 680
   one ends: the movie's next ready block, or the effects' other block (the ended one is mixed after the park).
   Measured in ares with the cafe movie: without this the movie's sound fell 356 ms behind in 50 s (held samples);
   with it 19 ms, a steady drift (the PWM's rate against 22,050 Hz), no steps.
+
+## Every sound of the original (V13, X5 V4, X7 V4; AUDIO-1, 31 Dec 2026)
+
+The owner: "I want ALL of the missing audio added. Nothing should be missing". Every level file of the original (20 levels, 4 cut-scenes,
+the title) was read for the sounds it has, what its animations call, its sound spots and its floor triggers, and each was compared with
+the engine and with TRX's source (the original game's rules). What was silent, and is not now:
+
+| Sound | Was |
+|---|---|
+| 71 sound spots in six levels (79, 80 waterfall, 148 lava, 154, 155, 167) | in the files, never read: `game.h` `updateSoundSources` |
+| the hum under water (60), 19 levels | left out by the packer: `tools/ol_sfx_add.py` puts it back into the copies of the levels |
+| trigger effects: raising block (117), sand (118, 161), chain block (172, 33) | no code |
+| the explosion in Natla's Mines (170), the earthquake (99, 147, 70), the flood (81) | other sounds in their place; the flood once, not for four seconds |
+| a shot or shard that hits Lara (50), one that misses (10), Natla's shots (123), a falling block's landing (70) | no code |
+| mutants', centaurs' and the Torso's death (171, 104) | no code |
+| the skater's line (track 56) and Natla's (54) | no code: the other four come from floor triggers |
+| the cue in The Great Pyramid's first room (track 8) | the trigger has no "once", so the track started again every tick - 5,710 times in one run. Now as the original: the cue that played last is not started again |
+
+**Found by the test, and more than a sound**: the Torso came out of its egg and hung in the air over its arena, 5,000 units up, for good -
+an enemy more than a step above the floor was put back each tick, also when it fell. Natla, fainting in the air, the same; and fainting
+anywhere she was taken for a corpse and hidden, so her second half was never played. Both fight now. Atlantis' "flicker" trigger flips
+its rooms (and with them their sound spots), as in the original.
+
+**Loops** (`sound.cpp` `sndLoopsUpdate`): a looping sound is asked for each time by every spot that has it, plays once at the loudest, and
+stops when nobody asks - as the original. The 32X's mixer loops the sample. The sound core's voices cannot loop, and its
+firmware is not changed: `tools/ol_sfx_fx.py` writes such a sound as 65,535 samples of it over and over with its ends faded, and
+`sfx.inc` `fxLoop` starts the next voice a quarter of a second before the last one ends.
+
+**Room**: the banks of the X series are as good as before or better in all levels but one (The Hive: 8,000 to 7,500 Hz), because the
+samples nothing plays are left out of them: the six spoken lines (music tracks here), and three the original has and never plays - Larson's,
+Pierre's and Natla's death cries (158-160).
+
+**Measured, in ares**: a test build that stands at every sound spot, starts every trigger effect and shoots every kind of enemy, in 12 levels
+on the PRO and two on the X5: each sound above was asked for and played, no trap. The lava's loop on the PRO: no gap in 12 s
+(the quietest 25 ms as loud as the sample's own quietest). Every sample of the PRO's 25 banks against the original's: 1,850 the same. 20 frames a second
+in the same place as V12. **Not on a console yet.**
+
+Your own build needs the hum's sample: `python3 tools/ol_sfx_add.py --wav <LEVEL2.PHD> gba/packer/out32x/UNDERWATER.WAV`.
+
+Left as the original has it: the doors, switches and blocks that are silent in the PC game.
 
 ## The music from the disc again, beside the SD card's (V12, 29 Dec 2026)
 

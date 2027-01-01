@@ -13,7 +13,11 @@ The samples are the game's own: 8-bit, 22,050 Hz (a few 11,025 Hz, doubled here)
 sound holds 65,535 samples at most: a sound of more than 2.9 s is stored at 11,025 Hz, one of more than 5.8 s at
 8,000 Hz.  Which, is decided by the sound's length in the level file's PWM bank (its bytes x 1000 // its rate, in ms),
 because that is what the game can read: sfx.inc does the same sum and plays the sound at the matching pitch.
-No level file, or one without a PWM bank: no .SFX (the PWM mixer plays that level)."""
+No level file, or one without a PWM bank: no .SFX (the PWM mixer plays that level).
+
+AUDIO-1: a looping sound (mode 2 in the level's sound infos: waterfalls, lava, sand, the flood, the hum under water).  The
+core's voices cannot loop, so its record is the sound over and over, 65,535 samples of it, with the first and the last
+5,512 samples faded (equal power); sfx.inc fxLoop starts the record again that much before it ends."""
 import io, os, struct, sys, wave
 import numpy as np
 
@@ -31,6 +35,29 @@ def read_snd(path):
         ln, = struct.unpack_from('<I', d, p); p += 4
         out.append(d[p:p + ln]); p += ln
     return out
+
+
+def loops(path):
+    d = open(path, 'rb').read()
+    n, ni = struct.unpack_from('<II', d, 4)
+    used = set(m for m in struct.unpack_from('<256h', d, 12) if m >= 0)
+    out = set()
+    for i in used:
+        s, vol, chance, flags = struct.unpack_from('<4H', d, 12 + 512 + 8 * i)
+        if flags & 3 == 2:
+            out.add(s)
+    return out
+
+
+FADE = 5512
+
+
+def looped(y):
+    z = np.resize(y, 65535).astype(np.float64)
+    w = np.sin((np.arange(FADE) + 0.5) / FADE * np.pi / 2)
+    z[:FADE] *= w
+    z[-FADE:] *= w[::-1]
+    return np.round(z).astype('>i2')
 
 
 def decode(wavbytes):
@@ -82,7 +109,7 @@ def main():
             print('    %-13s no PWM bank in the level file - no .SFX' % name)
             continue
         prate, pcount = struct.unpack_from('>HH', d, base + 4)
-        samples = read_snd(snd)
+        samples = read_snd(snd); lp = loops(snd)
         if len(samples) != count or pcount != count:
             sys.exit('*** %s: %d samples in the .SND, %d in the level, %d in its bank' % (name, len(samples), count, pcount))
         if count > 128:
@@ -100,6 +127,8 @@ def main():
             ms = plen * 1000 // prate                        # (sfx.inc fxStart: the same sum)
             rate = 22050 if ms <= 2900 else 11025 if ms <= 5800 else 8000
             y = np.clip(np.round(to_rate(a, src, rate)), -32768, 32767).astype('>i2')
+            if i in lp:
+                y = looped(y)
             if len(y) > 65535:
                 sys.exit('*** %s sound %d: %d samples at %d Hz' % (name, i, len(y), rate))
             by[rate] += 1
@@ -112,7 +141,7 @@ def main():
         open(os.path.join(out, name[:-4] + '.SFX'), 'wb').write(bank)
         made += 1
         print('    %-13s %3d sounds (%d at 22,050 Hz, %d at 11,025, %d at 8,000; the PWM bank: %d Hz)  %.2f MB'
-              % (name[:-4] + '.SFX', count, by[22050], by[11025], by[8000], prate, len(bank) / 1048576))
+              % (name[:-4] + '.SFX', count, by[22050], by[11025], by[8000], prate, len(bank) / 1048576) + ('  %d looping' % len(lp) if lp else ''))
     print('    %d banks' % made)
 
 

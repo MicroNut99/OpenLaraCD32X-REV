@@ -27,7 +27,7 @@ if [ "$SDCART" = X ]; then OUT="${OUT:-$HERE/sd_out_${XN,,}}/$FOLDER"; SDV=$XN; 
 RBF="${RBF:-$HERE/fpga/doomsfx7/quartus/mega-pro.rbf}"   # (V5: kit 7, DOOM32X_SDFX V20's core)
 grep -q "EDSAVE-4" "$ENGINE/main.cpp" || { echo "*** the engine has no EDSAVE patch (run CART=ED EDCD=1 EDCD_SAVE=1 bash build.sh once)"; exit 1; }
 if ! grep -q "SD-1" "$ENGINE/main.cpp"; then
-  echo "==> applying openlara-sd.patch to OpenLara-src (SD-1: everything in it is behind SD=1; the CD build is as before)"
+  echo "==> applying openlara-sd.patch to OpenLara-src (SD-1; since V13 with AUDIO-1, the sounds that were missing, which the CD build gets too)"
   ( cd "$HERE/OpenLara-src" && patch -p1 < "$HERE/openlara-sd.patch" > /dev/null ) || { echo "*** openlara-sd.patch did not apply"; exit 1; }
 fi
 cp "$HERE/sd/ol_sd.c" "$HERE/sd/ol_x7.h" "$ENGINE/src-md/"; cp "$HERE/sd/sdfx.h" "$ENGINE/sdfx.h"
@@ -59,7 +59,8 @@ python3 "$HERE/tools/ol_sd_rom.py" $ROMX "$ENGINE/OpenLara.32x" "$OUT/$RNAME.32x
 echo "==> levels";  T=$(mktemp -d)
 N=$(ls "$HERE"/gba/packer/out32x/*.PKD 2>/dev/null | wc -l); [ "$N" -ge 21 ] || { echo "*** only $N levels in gba/packer/out32x (21 expected)"; exit 1; }
 cp "$HERE"/gba/packer/out32x/*.PKD "$T/"
-python3 "$HERE/tools/sfx_bank.py" "$HERE/gba/packer/out32x" "$T" > /dev/null
+python3 "$HERE/tools/ol_sfx_add.py" "$HERE/gba/packer/out32x" "$T"      # AUDIO-1: the hum under water
+python3 "$HERE/tools/sfx_bank.py" "$T" "$T" > "$HERE/sfx_bank.log"
 for f in "$T"/*.PKD; do
   SZ=$(stat -c %s "$f"); B=$(basename "$f")
   [ "$SZ" -le 2093056 ] || { echo "*** $B is $SZ bytes: over the level slot (it would reach the sound core's window)"; exit 1; }
@@ -69,7 +70,7 @@ SZ=$(stat -c %s "$OUT/LEVEL1.PKD"); [ "$SZ" -le 1572864 ] || { echo "*** LEVEL1.
 echo "    $(ls "$OUT"/*.PKD | wc -l) levels"
 # V6: on the PRO the effects play through the sound core's voices - each level's sounds as the core's bank, <LEVEL>.SFX
 rm -f "$OUT"/*.SFX
-if [ "$SDCART" != X ]; then echo "==> effects for the sound core"; python3 "$HERE/tools/ol_sfx_fx.py" "$HERE/gba/packer/out32x" "$OUT" | tail -${SFXLINES:-30}; fi
+if [ "$SDCART" != X ]; then echo "==> effects for the sound core"; python3 "$HERE/tools/ol_sfx_fx.py" "$T" "$OUT" | tail -${SFXLINES:-30}; fi
 echo "==> pictures"; python3 "$HERE/tools/make_ol_pictures.py" "${PS1PICS:-$HERE/pictures}" "$HERE/gba/packer/TR1_PC/DATA" "${UBPICS:-$HERE/pictures}" "$T" > /dev/null; cp "$T"/IMAGE[0-9]*.RAW "$OUT/" 2>/dev/null || true
 echo "    $(ls "$OUT"/IMAGE*.RAW 2>/dev/null | wc -l) pictures"
 rm -rf "$T"

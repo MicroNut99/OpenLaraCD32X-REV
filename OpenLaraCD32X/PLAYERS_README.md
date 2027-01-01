@@ -56,7 +56,8 @@ Each folder has its own `README.TXT`.
   | Off | no music |
 
   A set whose folder is not on the card is not offered. You can leave `MUM\` and `MUL\` off the card.
-- **Sound effects** through the same FPGA core, at their full 22,050 Hz, six at once.
+- **Sound effects** through the same FPGA core, at their full 22,050 Hz, six at once. The places have their own sounds too:
+  waterfalls, lava, machines, and the hum under water.
 
 ## Good to know
 
